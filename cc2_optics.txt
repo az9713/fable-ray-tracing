@@ -1,0 +1,18 @@
+
+  The only unknowns left are the kind that should be discovered during
+  implementation (WGSL compiler quirks, exact FPS numbers, material tuning
+  values) — the plan has explicit handling for each (parity harness, perf knobs,
+  M8 art pass).
+
+  Say "start Milestone 1" and I'll begin.
+
+✻ Crunched for 33s
+
+> start Milestone 1                                                             
+✢ Forging…
+
+───────────────────────────────────────────────────────────────────── van_zyl ──> 
+────────────────────────────────────────────────────────────────────────────────
+  | Fable 5 | mythos_van_zyl | ctx 16% | 5h 5% | 7d 22% |
+  ⏵⏵ bypass permissions on (shift+tab to cycle)
+       

@@ -1,0 +1,36 @@
+# Acceptance Checklist (PLAN.md §19)
+
+Ticked only with recorded evidence (worklog entry, screenshot, or test run).
+
+## Platform & plumbing
+- [ ] 1. `npm run dev` serves; `npm run build && npm run preview` serves an equivalent production bundle; both with zero console errors/warnings.
+- [x] 2. Non-WebGPU path (`?nogpu`) shows the styled detection screen — never a dead canvas. *(M1: docs/screenshots/m1-nogpu.png)*
+- [ ] 3. `?selftest` prints `SELFTEST PASS`; `?parity` reports all intersection vectors PASS.
+
+## Rendering
+- [ ] 4. Multi-bounce reflections: chrome spheres reflect the room; mirrors reflect mirrors at ≥2 bounce depth.
+- [ ] 5. Fresnel visible at glancing angles; materials clearly differentiated.
+- [ ] 6. Accumulation refines within ~1 s at rest, resets instantly on movement, no ghosting.
+- [ ] 7. Beam renders as a glowing element, visible inside reflective surfaces.
+
+## Gameplay
+- [ ] 8. Goal identifiable within ~10 seconds by a first-time player.
+- [ ] 9. Click-select + Q/E steering with instant per-detent feedback; drawn beam matches logical beam.
+- [ ] 10. Puzzle solvable; level test proves solution angles work and initial angles don't.
+- [ ] 11. Win sequence fires exactly once per solve; door opens; restart available.
+- [ ] 12. `R`/Restart fully restores initial state, replayable indefinitely.
+
+## Performance & observability
+- [ ] 13. ≥60 FPS default settings (dev machine); ≥30 FPS perf mode under GPU throttling.
+- [ ] 14. Debug overlay reports adapter name (RTX 3050, not Intel UHD), FPS, frame-ms, samples, internal res, bounce cap, prim count, beam termination reason.
+- [ ] 15. Steady-state allocation-flat (no GC sawtooth over 60 s).
+
+## Presentation
+- [ ] 16. Bloom: emissives visibly glow, toggleable, auto-off in perf mode, ≥60 FPS with bloom on.
+- [ ] 17. Audio: hum/click/chime at the right moments; `M` mutes; no autoplay warnings.
+
+## Engineering
+- [ ] 18. Full unit suite green: math, reflection, intersections, packing, beam, level, FSM.
+- [ ] 19. Zero runtime dependencies in `package.json`.
+- [ ] 20. Git history: one commit per milestone (≥8) with worklog summaries.
+- [ ] 21. Worklog has all eight milestone summaries; README explains project/controls/run; screenshots dir populated.

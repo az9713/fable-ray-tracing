@@ -1,0 +1,1993 @@
+
+ ‼ 3 setup issues: MCP · /doctor
+
+ ▎ Meet Fable 5, our newest model for complex, long-running work. Try anytime
+ ▎ with /model.
+ ▎ Included in your plan limits until Jun 22, then switch to usage credits to
+ ▎ continue.
+
+│                       ▐▛███▜▌                      │ ─────────────────────── │
+│                      ▝▜█████▛▘                     │ What's new              │
+│                        ▘▘ ▝▝                       │ Introducing Claude Fab… ││      Fable 5 with high effort · Claude Max ·       │ Fixed sessions not sav… │
+│      az9713@yahoo.com's Organization               │ Added `--safe-mode` fl… │
+│    ~\Downloads\mythos_collection\mythos_van_zyl    │ /release-notes for more │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ‼ 3 setup issues: MCP · /doctor
+
+ ▎ Fable 5 is here! Our newest model for complex, long-running work
+ ▎ Included in your plan limits until Jun 22, then switch to usage credits to
+ ▎ continue.
+
+> /model
+  ⎿  Set model to Fable 5 and saved as your default for new sessions
+
+> Read @PROMPT.md
+  ⎿  Read PROMPT.md (651 lines)
+
+· Moseying… (18s · ↓ 500 tokens · thinking with high effort)
+  ⎿  Tip: Send messages to Claude while it works to steer Claude in real-time
+
+───────────────────────────────────────────────────────────────────── van_zyl ──> 
+────────────────────────────────────────────────────────────────────────────────
+  | Fable 5 | mythos_van_zyl | 5h 69% | 7d 18% |
+  ⏵⏵ bypass p
+
+
+
+──────────────────────────────────────────────────────────────────────────────╯
+
+ ‼ 3 setup issues: MCP · /doctor
+
+ ▎ Meet Fable 5, our newest model for complex, long-running work. Try anytime
+ ▎ with /model.
+ ▎ Included in your plan limits until Jun 22, then switch to usage credits to
+ ▎ continue.
+
+│                       ▐▛███▜▌                      │ ─────────────────────── │
+│                      ▝▜█████▛▘                     │ What's new              │
+│                        ▘▘ ▝▝                       │ Introducing Claude Fab… ││      Fable 5 with high effort · Claude Max ·       │ Fixed sessions not sav… │
+│      az9713@yahoo.com's Organization               │ Added `--safe-mode` fl… │
+│    ~\Downloads\mythos_collection\mythos_van_zyl    │ /release-notes for more │
+╰──────────────────────────────────────────────────────────────────────────────╯
+
+ ‼ 3 setup issues: MCP · /doctor
+
+ ▎ Fable 5 is here! Our newest model for complex, long-running work
+ ▎ Included in your plan limits until Jun 22, then switch to usage credits to
+ ▎ continue.
+
+> /model
+  ⎿  Set model to Fable 5 and saved as your default for new sessions
+
+> Read @PROMPT.md
+  ⎿  Read PROMPT.md (651 lines)
+
+> /remote-control                                                                 ⎿  Remote Control connecting…
+                                                                                ● I've read PROMPT.md — the task is to produce a complete planning document (20
+  required sections) for MirrorForge, a WebGPU-based reflection-puzzle engine
+  demo, in planning mode only. Before committing to the architecture, I'll
+  consult the advisor, then write the plan to a durable file.
+
+● Advising using Fable 5
+  ⎿  √ Advisor has reviewed the conversation and will apply the feedback
+
+● Write(PLAN.md)
+  ⎿  Wrote 765 lines to PLAN.md
+      2 # MirrorForge — Implementation Plan
+      3 A browser-based mini game engine and playable reflection-puzzle d
+        emo, built on WebGPU compute-shader ray tracing with a determinis
+      4 tic gameplay beam simulator.
+      5 > **Status:** Planning document. No application code exists yet.                This document is the single source of truth for the implementatio
+      6 n phase.
+      7 ---
+      8
+      9 ## 1. Executive Summary
+     … +1570 lines (ctrl+o to expand)
+
+● The plan is written. Running the done-check with the advisor before wrapping
+  up.
+
+● Advising using Fable 5
+  ⎿  Advisor unavailable (unavailable)
+
+● The complete planning document is written to PLAN.md — all 20 required
+  sections, ready to drive the implementation phase. Since this is planning
+  mode, no application code was written.
+
+  The core technical decisions, and why:
+
+  - Renderer: Whitted-style compute-shader ray tracing in WGSL over ~50 analytic  primitives (planes, quads, spheres, boxes, beam capsules) — chosen over
+  rasterization+SSR (can't reflect off-screen content in a mirrored chamber),
+  full Monte Carlo path tracing (perpetual noise during interaction), SDF ray
+  marching (slower than closed-form hits for analytic shapes), and a hybrid
+  pipeline (double the architecture for nothing at this scene scale). The plan
+  is explicit that this is software ray tracing on the GPU — browsers expose no
+  hardware RT — with progressive accumulation borrowed from path tracing for
+  anti-aliasing, soft shadows, and glossy metal when the camera is idle.
+  - Two ray systems, one geometry source of truth: the GPU tracer makes it
+  pretty; a pure-function CPU BeamSimulator drives puzzle logic
+  deterministically. The biggest identified risk (R6) is these two disagreeing,
+  so the plan mandates mirrored TS/WGSL intersection functions validated against
+  a shared test-vector file, a GPU parity harness (?parity), and beam visuals
+  generated from simulator output so they can't diverge.
+  - Stack: TypeScript + Vite + WebGPU, zero runtime dependencies — custom
+  Vec3/Mat4, no Three.js, DOM-based HUD/overlay. No WebGL fallback (it can't run
+  a compute ray tracer; instead a styled detection screen, with the
+  justification written out).
+  - Gameplay: orbit camera, click-to-select mirrors, 15° rotation detents
+  (chosen over continuous rotation for testability — a unit test literally
+  proves the level is solvable via a solutionHint field in the level config),
+  200 ms win debounce, full feedback ladder from hover glow to the door-opening
+  win sequence.
+  - 8 milestones, each with goal/files/decisions/visible
+  output/tests/risks/done-criteria, from "WebGPU clears the canvas" to the
+  polished demo — plus performance budget arithmetic (~3.6B intersection
+  tests/sec worst case at 720p, hence the 0.75 render-scale default and bounce
+  caps), a 12-item risk table, the RAMP workflow mapping, a paste-ready
+  CLAUDE.md agent rules draft, an 18-point acceptance checklist, and the literal
+  Milestone 1 kickoff prompt.
+
+  ★ Insight ─────────────────────────────────────
+  - The architecture's load-bearing trick is that the game mechanic and the
+  renderer share one physics model — R = D − 2·dot(D,N)·N. Beams drawn as
+  emissive capsules in the ray-traced scene appear inside mirror reflections for
+  free, something a raster pipeline would need multiple render passes to fake.
+  - Rejecting Monte Carlo path tracing wasn't about difficulty — it's that
+  mirrors are specular transport, where the rendering-equation integral
+  collapses to a single delta direction. Whitted tracing computes that exactly
+  with zero noise; MC would add noise precisely on the frames the player watches
+  most (while rotating mirrors).
+  ─────────────────────────────────────────────────
+
+  One verification note: the final advisor done-check was unavailable, so I ran
+  a manual coverage pass instead — all 20 sections present in the prompt's
+  order, the three required formulas appear explicitly, all 7 rendering
+  alternatives are addressed with verdicts, and every milestone carries all 7
+  required fields. When you're ready to build, Section 20 of PLAN.md is the
+  exact prompt to start Milestone 1.
+
+✻ Cooked for 9m 52s
+
+> /effort high                                                                    ⎿  Set effort level to high (saved as your default for new sessions):
+     Comprehensive implementation with extensive testing and documentation
+
+> /effort xhigh
+
+────────────────────────────────────────────────────────────────────────────────
+  Change effort level?
+  Your next response will be slower and use more tokens
+
+  This conversation is cached for the current effort level. Switching to xhigh
+  means the full history gets re-read on your next message.
+
+  > 1. Yes, switch to xhigh
+    2. No, go back
+
+───────────────────────────────────────────────────────────────────── van_zyl ──
+
+   Comprehensive implementation with extensive testing and documentation
+
+> /effort xhigh
+  ⎿  Set effort level to xhigh (saved as your default for new sessions): Deeper
+     reasoning than high, just below maximum (Fable 5, Opus 4.8/4.7 only)
+
+> please lease create a detailed implementation plan for this project                                                                                             feel free to grill me on the design and requireements
+
+● You're inviting a design grilling before I deepen the plan — that's exactly
+  what the grill-me skill is for, so I'm invoking it first.
+
+● Skill(grill-me)
+  ⎿  Successfully loaded skill
+
+● PowerShell(Get-CimInstance Win32_VideoController | Select-Object Name,
+            AdapterRAM, DriverVersion, VideoModeDescription | Format-List)
+  ⎿  Name                 : Intel(R) UHD Graphics
+     AdapterRAM           : 2147479552
+     DriverVersion        : 32.0.101.5542
+     … +6 lines (ctrl+o to expand)
+
+● PowerShell($paths = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninsta
+            ll\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\U            ninstall\*","HKCU:\SOFTWA…)
+  ⎿  DisplayName                     DisplayVersion
+     -----------                     --------------
+     Google Chrome                   149.0.7827.54
+     … +4 lines (ctrl+o to expand)
+──────────────────────────────────────────────────────────────────────────────── [ ] Camera model
+
+How should the player view and move through the chamber? This is the root       gameplay decision — it determines whether we need walk collision, how mirrors
+are selected, and how the level is laid out.
+
+> 1. Orbit camera (Recommended)
+     Camera orbits the chamber center (drag to rotate, wheel to zoom). No walk
+     collision needed, the whole puzzle is always readable, mirrors selected by
+     clicking. Lowest risk, best for a demo video — the scene always looks
+     composed. This is what PLAN.md assumes.
+  2. First-person walk
+     WASD + mouselook inside the chamber. More immersive and game-like, but adds
+     player collision, a body height, careful level scaling, and the risk of
+     the player facing the wrong way during the win moment. Roughly +1 milestone
+     of work.
+  3. Fixed cinematic angles
+     2-3 preset camera positions the player cycles through. Cheapest option and
+     always composed, but feels static and less interactive for a tech demo
+     about reflections.
+  4. Hybrid: orbit + zoom-to-mirror
+     Orbit camera, but selecting a mirror smoothly dollies the camera to a
+     closer framing while rotating it. More polish cost, nicer feel; can be
+     added later as Milestone 8 polish without changing architecture.
+  5. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  6. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+User answered Claude's questions:
+  ⎿  · How should the player view and move through the chamber? This is the root     gameplay decision — it determines whether we need walk collision, how
+     mirrors are selected, and how the level is laid out. → Orbit camera
+     (Recommended)
+
+· Zigzagging… (1m 36s · ↓ 4.1k tokens · thinking with xhigh effort)
+
+───────────────────────────────────────────────────────────────────── van_zyl ──
+> 
+────────────────────────────────────────────────────────────────────────────────
+  | Fable 5 | mythos_van_zyl | ctx 11% | 5h 88% | 7d 20% |
+  ⏵⏵ bypass permissions on (shift+tab to cycle)
+                                                             ◉ xhigh · /effort
+        [ ] Mirror control
+
+How should mirror rotation work? This determines puzzle testability (discrete
+states can be unit-tested exactly), difficulty tuning, and whether beams can
+leave the horizontal plane under player control.
+
+> 1. Yaw-only, 15° detents (Recommended)
+     Q/E rotates the selected mirror in 15° steps around its vertical axis;
+     visual lerps smoothly. 24 states per mirror → puzzle is solvable by
+     reasoning, win states are robust, and a unit test proves solvability.
+     Vertical beam variety comes from FIXED angled mirrors in the level. This is
+     what PLAN.md assumes.
+  2. Yaw + pitch detents
+     Q/E for yaw, W/S for pitch, both in 15° steps. Richer puzzle space (beams
+     travel in 3D under player control) but harder to read visually, harder to
+     tune, and near-miss feedback gets murkier. ~2x the puzzle-design effort.
+  3. Continuous drag rotation
+     Click-drag rotates the mirror freely with optional snap-assist near
+     solutions. Feels tactile but makes win detection fuzzy (angle tolerance
+     bands), tests approximate, and the beam flickers across the receiver while
+     dragging.
+  4. Discrete positions, not angles
+     Mirrors swap between a few preset orientations per pedestal (e.g. 4
+     facings). Simplest puzzle logic of all, but feels more like a switch puzzle
+     than steering light — weaker demo of the reflection math.
+  5. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  6. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+User answered Claude's questions:
+  ⎿  · How should the player view and move through the chamber? This is the root
+     gameplay decision — it determines whether we need walk collision, how
+     mirrors are selected, and how the level is laid out. → Orbit camera
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · How should mirror rotation work? This determines puzzle testability
+     (discrete states can be unit-tested exactly), difficulty tuning, and
+     whether beams can leave the horizontal plane under player control. →
+     Yaw-only, 15° detents (Recommended)
+
+✽ Enchanting… (1m 55s · ↑ 4.9k tokens)
+
+───────────────────────────────────────────────────────────────────── van_zyl ──
+> 
+────────
+
+ [ ] Level scope
+
+How many levels should the demo ship with? More levels show the engine is
+data-driven, but each level needs design, tuning, and solvability testing — and the brief asks for one *polished* puzzle.
+
+> 1. One polished level (Recommended)
+     Chamber 01 only, tuned hard: 2 rotatable mirrors, 1 fixed mirror, pillar,
+     decor. All polish effort concentrates on one flawless 60-90 second solve.
+     Level format still proves data-driven design (it's a typed config). This is
+     what PLAN.md assumes.
+  2. One level + victory lap
+     Chamber 01, plus a trivial 'Chamber 00' intro (one mirror, one bounce) that
+     teaches the verb in 15 seconds before the real puzzle. Adds level-advance
+     plumbing (~half a day) but makes the demo video flow better: learn, then
+     solve.
+  3. Three-level arc
+     Easy/medium/hard progression with a level select. Best proof the engine
+     generalizes, but triples content tuning and testing, and dilutes polish —
+     highest scope-creep risk in the whole project.
+  4. One level + sandbox mode
+     Chamber 01 plus a free-play toggle where all mirrors (including the fixed
+     one) become rotatable after winning. Cheap (~no new systems) replay value,
+     but slightly undermines the 'fixed mirror teaches environment' design.
+  5. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  6. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+
+What's the art direction for the chamber? The ray tracer makes emissive light + reflections the star; the palette decides whether that reads as dramatic or
+generic.
+
+> 1. Dark vault, ember beam (Recommended)
+     Near-black brushed-metal chamber, cool dim blue fill light, and a hot
+     orange-white beam as virtually the only saturated light source. Maximum
+     contrast: the beam and its reflections ARE the image. Win floods the room
+     in warm light — the most dramatic before/after. PLAN.md's material values
+     assume this.
+  2. Clean lab, cyan beam
+     Bright white/grey sci-fi lab with a cyan beam — the Portal look. Readable
+     and clean, but bright environments mute the beam's glow and reflections,
+     weakening the renderer's wow factor.
+  3. Ancient temple, gold light
+     Dark stone, gold trim, sunbeam-gold light — the Zelda mirror-puzzle
+     fantasy. Warm and atmospheric, but stone wants texture detail our analytic
+     primitives can't provide; risks looking flat.
+  4. Abstract void
+     Floating geometry in a black void with neon beams — demoscene aesthetic.
+     Cheapest to make look good (no architecture needed), but reads as a
+     graphics demo rather than a game space.
+  5. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  6. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+hould bloom (glow post-process) be promoted from the cut list to a planned     feature? Cost: a bright-pass + blur + composite compute chain, roughly 1-2ms GPUat quarter-res and ~1 extra day of work, landing in Milestone 8.
+
+> 1. Plan simple bloom (Recommended)
+     Single-quality bloom: threshold bright-pass at quarter resolution,
+     separable Gaussian blur, additive composite in the blit pass. The
+     dark-vault aesthetic practically requires it — it's what makes the beam and
+     energized receiver look HOT. Toggleable in the debug overlay; auto-off in
+     performance mode.
+  2. Keep bloom cut, fake the glow
+     Nest 2-3 concentric capsules per beam segment with decreasing emissive
+     strength (a geometric halo). Zero new pipelines, but the halo doesn't bleed
+     over occluding edges like real bloom, and bright reflections won't glow.
+  3. Bloom as stretch only
+     Original plan: only if every acceptance criterion is ticked early. Safest
+     scope, but risks the final video shipping with flat-looking beams in the
+     chosen dark palette.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  5. Chat 
+
+Should the demo have sound? All options here are procedural WebAudio
+(oscillators/noise, no asset files, ~half a day max), auto-enabled after first
+click to satisfy browser autoplay policy.
+
+> 1. Minimal: 3 cues (Recommended)
+     A low beam hum (volume tied to beam length), a mechanical click per mirror
+     detent, and a rising win chime + door rumble. Procedurally synthesized, no
+     assets, muted toggle in HUD. Big perceived-polish gain for a video; lands
+     in Milestone 8 after acceptance items are green.
+  2. No audio
+     Original plan. Zero scope risk, and a YouTube demo often has
+     voiceover/music anyway. The demo stays silent — acceptable but feels less
+     finished when played live.
+  3. Fuller soundscape
+     The 3 cues plus ambient room tone, hover ticks, and UI sounds. Noticeably
+     more tuning time for diminishing returns — the kind of scope creep R12
+     warns about.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to
+
+ [ ] Repo setup
+
+Where should the project live, and under what version control? The current
+folder mythos_van_zyl contains only PROMPT.md and PLAN.md and is not a git repo.
+
+> 1. git init here, root = this folder (Recommended)
+     Initialize git in mythos_van_zyl; package.json, src/, etc. live alongside
+     PROMPT.md and PLAN.md. One commit per milestone with the worklog summary as
+     the message body. Simplest layout, full history for the video's narrative,
+     easy rollback if a milestone regresses.
+  2. Subfolder mirrorforge/, git there
+     Keep planning docs at this level, put the app in mirrorforge/ with its own
+     repo. Cleaner separation, but every command needs a cd, and PLAN.md sits
+     outside the repo the agent rules say is authoritative — mild friction
+     forever.
+  3. No git at all
+     Just build files in place. Removes commit overhead but loses milestone
+     rollback, regression bisection, and the change history — weakens the
+     agentic-workflow story the project is supposed to demonstrate.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+──────────────────────────────────────────────────────────────────────────────── [ ] Distribution
+
+What does 'shipped' mean for this project — where does the final demo need to   run?
+
+> 1. Local only, deploy-ready (Recommended)
+     Demo runs from `npm run dev` / `npm run preview` in your Chrome 149 for
+     recording. `vite build` must produce a clean static bundle (verified in
+     Milestone 8) so it CAN be deployed to any static host later in one command,
+     but no hosting is set up now. Zero deployment risk in scope.
+  2. Deploy to a public URL
+     Add a GitHub repo + Pages (or Vercel) deployment as part of Milestone 8, so
+     the video can show a public link. Adds remote setup, base-path config, and
+     a cross-machine WebGPU variable — modest but real extra scope.
+  3. Single-file build
+     Inline everything into one self-contained index.html you can double-click
+     or share as a file. Neat parlor trick, but Vite needs plugin gymnastics for
+     true single-file output, conflicting with the zero-dependency discipline.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+uring implementation, how should each milestone's visual output be verified —  should the agent drive Chrome itself, or rely on you to look at the screen?
+
+> 1. Agent-driven via DevTools MCP (Recommended)
+     At each milestone the agent launches the dev server, opens the page with
+     Chrome DevTools MCP, reads the console, runs ?selftest, and captures
+     screenshots saved to docs/screenshots/ as proof. You only spot-check the
+     money moments (Milestone 4 reflections, Milestone 6 playthrough). Fully
+     autonomous verification loop, with artifacts for the video.
+  2. Human-in-the-loop checks
+     Agent builds, then pauses and asks you to open the browser and confirm each
+     visual checklist item before proceeding. Most reliable judgment, but
+     blocks the build on your availability roughly 8 times.
+  3. Hybrid: auto + human gates at 4/6/8
+     Agent self-verifies every milestone with screenshots, but Milestones 4
+     (reflections), 6 (playable), and 8 (final) additionally wait for your
+     explicit sign-off since those are aesthetic judgment calls.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+[ ] Final check
+
+Any remaining requirements or overrides before I finalize the detailed
+implementation plan? (Examples of things I've decided without asking:
+Chrome-only target, 60 FPS at 0.75 render scale, Whitted ray tracing over path
+tracing, TypeScript level configs over JSON, no ECS, one-week-scale milestone
+sizing.)
+
+> 1. No — finalize the plan (Recommended)
+     All grilled decisions stand: orbit camera, 15° yaw detents, one polished
+     level, dark vault + ember beam, planned bloom, 3 audio cues, git in this
+     folder, local deploy-ready builds, agent-driven Chrome verification.
+     Produce the updated detailed implementation plan now.
+  2. Revisit a rendering decision
+     Reopen something in the renderer architecture (ray tracing approach, bounce
+     counts, resolution strategy, accumulation) before finalizing. Use 'Other'
+     to say which.
+  3. Add a requirement
+     There's a feature or constraint not yet captured (e.g. gamepad support,
+     colorblind-safe palette, specific video moments you want engineered). Use
+     'Other' to describe it.
+  4. Type something.
+────────────────────────────────────────────────────────────────────────────────
+  5. Chat about this
+
+Enter to select · ↑/↓ to navigate · Esc to cancel
+
+ please lease create a detailed implementation plan for this project                                                                                             feel free to grill me on the design and requireements
+
+● You're inviting a design grilling before I deepen the plan — that's exactly
+  what the grill-me skill is for, so I'm invoking it first.
+
+● Skill(grill-me)
+  ⎿  Successfully loaded skill
+
+● PowerShell(Get-CimInstance Win32_VideoController | Select-Object Name,
+            AdapterRAM, DriverVersion, VideoModeDescription | Format-List)
+  ⎿  Name                 : Intel(R) UHD Graphics
+     AdapterRAM           : 2147479552
+     DriverVersion        : 32.0.101.5542
+     … +6 lines (ctrl+o to expand)
+
+● PowerShell($paths = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninsta
+            ll\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\U            ninstall\*","HKCU:\SOFTWA…)
+  ⎿  DisplayName                     DisplayVersion
+     -----------                     --------------
+     Google Chrome                   149.0.7827.54
+     … +4 lines (ctrl+o to expand)
+──────────────────────────────────────────────────────────────────────────────── [ ] Camera model
+
+How should the player view and move through the chamber? This is the root       gameplay decision — it determines whether we need walk collision, how mirrors
+are selected, and how the level is laid out.
+
+            AdapterRAM, DriverVersion, VideoModeDescription | Format-List)
+  ⎿  Name                 : Intel(R) UHD Graphics
+     AdapterRAM           : 2147479552
+     DriverVersion        : 32.0.101.5542
+     … +6 lines (ctrl+o to expand)
+
+● PowerShell($paths = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninsta
+            ll\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\U
+            ninstall\*","HKCU:\SOFTWA…)
+  ⎿  DisplayName                     DisplayVersion
+     -----------                     --------------
+     Google Chrome                   149.0.7827.54
+     … +4 lines (ctrl+o to expand)
+
+● User answered Claude's questions:
+  ⎿  · How should the player view and move through the chamber? This is the root     gameplay decision — it determines whether we need walk collision, how
+     mirrors are selected, and how the level is laid out. → Orbit camera
+     (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Mirror control
+
+How should mirror rotation work? This determines puzzle testability (discrete
+states can be unit-tested exactly), difficulty tuning, and whether beams can
+leave the horizontal plane under player control.
+
+> 1. Yaw-only, 15° detents (Recommended)
+● PowerShell($paths = @("HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninsta
+            ll\*","HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\U
+            ninstall\*","HKCU:\SOFTWA…)
+  ⎿  DisplayName                     DisplayVersion
+     -----------                     --------------
+     Google Chrome                   149.0.7827.54
+     … +4 lines (ctrl+o to expand)
+
+● User answered Claude's questions:
+  ⎿  · How should the player view and move through the chamber? This is the root
+     gameplay decision — it determines whether we need walk collision, how
+     mirrors are selected, and how the level is laid out. → Orbit camera
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · How should mirror rotation work? This determines puzzle testability
+     (discrete states can be unit-tested exactly), difficulty tuning, and
+     whether beams can leave the horizontal plane under player control. →
+     Yaw-only, 15° detents (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Level scope
+
+How many levels should the demo ship with? More levels show the engine is
+data-driven, but each level needs design, tuning, and solvability testing — and the brief asks for one *polished* puzzle.
+
+     … +4 lines (ctrl+o to expand)
+
+● User answered Claude's questions:
+  ⎿  · How should the player view and move through the chamber? This is the root
+     gameplay decision — it determines whether we need walk collision, how
+     mirrors are selected, and how the level is laid out. → Orbit camera
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · How should mirror rotation work? This determines puzzle testability
+     (discrete states can be unit-tested exactly), difficulty tuning, and
+     whether beams can leave the horizontal plane under player control. →
+     Yaw-only, 15° detents (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · How many levels should the demo ship with? More levels show the engine is     data-driven, but each level needs design, tuning, and solvability testing
+     — and the brief asks for one *polished* puzzle. → One polished level
+     (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Art direction
+
+What's the art direction for the chamber? The ray tracer makes emissive light + reflections the star; the palette decides whether that reads as dramatic or
+generic.
+
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · How should mirror rotation work? This determines puzzle testability
+     (discrete states can be unit-tested exactly), difficulty tuning, and
+     whether beams can leave the horizontal plane under player control. →
+     Yaw-only, 15° detents (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · How many levels should the demo ship with? More levels show the engine is
+     data-driven, but each level needs design, tuning, and solvability testing
+     — and the brief asks for one *polished* puzzle. → One polished level
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · What's the art direction for the chamber? The ray tracer makes emissive
+     light + reflections the star; the palette decides whether that reads as
+     dramatic or generic. → Dark vault, ember beam (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Bloom
+
+     whether beams can leave the horizontal plane under player control. →            Yaw-only, 15° detents (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · How many levels should the demo ship with? More levels show the engine is
+     data-driven, but each level needs design, tuning, and solvability testing
+     — and the brief asks for one *polished* puzzle. → One polished level
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · What's the art direction for the chamber? The ray tracer makes emissive
+     light + reflections the star; the palette decides whether that reads as
+     dramatic or generic. → Dark vault, ember beam (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Should bloom (glow post-process) be promoted from the cut list to a
+     planned feature? Cost: a bright-pass + blur + composite compute chain,
+     roughly 1-2ms GPU at quarter-res and ~1 extra day of work, landing in
+     Milestone 8. → Plan simple bloom (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Audio
+     — and the brief asks for one *polished* puzzle. → One polished level
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · What's the art direction for the chamber? The ray tracer makes emissive
+     light + reflections the star; the palette decides whether that reads as
+     dramatic or generic. → Dark vault, ember beam (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Should bloom (glow post-process) be promoted from the cut list to a
+     planned feature? Cost: a bright-pass + blur + composite compute chain,
+     roughly 1-2ms GPU at quarter-res and ~1 extra day of work, landing in
+     Milestone 8. → Plan simple bloom (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Should the demo have sound? All options here are procedural WebAudio
+     (oscillators/noise, no asset files, ~half a day max), auto-enabled after
+     first click to satisfy browser autoplay policy. → Minimal: 3 cues
+     (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Repo setup
+     dramatic or generic. → Dark vault, ember beam (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Should bloom (glow post-process) be promoted from the cut list to a
+     planned feature? Cost: a bright-pass + blur + composite compute chain,
+     roughly 1-2ms GPU at quarter-res and ~1 extra day of work, landing in
+     Milestone 8. → Plan simple bloom (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Should the demo have sound? All options here are procedural WebAudio
+     (oscillators/noise, no asset files, ~half a day max), auto-enabled after
+     first click to satisfy browser autoplay policy. → Minimal: 3 cues
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Where should the project live, and under what version control? The
+     current folder mythos_van_zyl contains only PROMPT.md and PLAN.md and is
+     not a git repo. → git init here, root = this folder (Recommended)
+
+● Repo decision locked: git init in this folder. Next branch: distribution —
+  what "shipped" means for this demo.
+────────────────────────────────────────────────────────────────────────────────● User answered Claude's questions:
+  ⎿  · Should the demo have sound? All options here are procedural WebAudio
+     (oscillators/noise, no asset files, ~half a day max), auto-enabled after        first click to satisfy browser autoplay policy. → Minimal: 3 cues
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Where should the project live, and under what version control? The
+     current folder mythos_van_zyl contains only PROMPT.md and PLAN.md and is
+     not a git repo. → git init here, root = this folder (Recommended)
+
+● Repo decision locked: git init in this folder. Next branch: distribution —
+  what "shipped" means for this demo.
+
+● User answered Claude's questions:
+  ⎿  · What does 'shipped' mean for this project — where does the final demo
+     need to run? → Local only, deploy-ready (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Verification
+     (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Where should the project live, and under what version control? The
+     current folder mythos_van_zyl contains only PROMPT.md and PLAN.md and is
+     not a git repo. → git init here, root = this folder (Recommended)
+
+● Repo decision locked: git init in this folder. Next branch: distribution —
+  what "shipped" means for this demo.
+
+● User answered Claude's questions:
+  ⎿  · What does 'shipped' mean for this project — where does the final demo
+     need to run? → Local only, deploy-ready (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · During implementation, how should each milestone's visual output be
+     verified — should the agent drive Chrome itself, or rely on you to look at      the screen? → Agent-driven via DevTools MCP (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Final check
+
+Any remaining requirements or overrides before I finalize the detailed
+     not a git repo. → git init here, root = this folder (Recommended)
+
+● Repo decision locked: git init in this folder. Next branch: distribution —
+  what "shipped" means for this demo.
+
+● User answered Claude's questions:
+  ⎿  · What does 'shipped' mean for this project — where does the final demo
+     need to run? → Local only, deploy-ready (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · During implementation, how should each milestone's visual output be
+     verified — should the agent drive Chrome itself, or rely on you to look at
+     the screen? → Agent-driven via DevTools MCP (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Any remaining requirements or overrides before I finalize the detailed
+     implementation plan? (Examples of things I've decided without asking:
+     Chrome-only target, 60 FPS at 0.75 render scale, Whitted ray tracing over
+     path tracing, TypeScript level configs over JSON, no ECS, one-week-scale
+     milestone sizing.) → No — finalize the plan (Recommended)
+
+✶ Considering… (5m 33s · ↓ 14.0k tokens · thinking more with xhigh effort)
+
+───────────────────────────────────────────────────────────────────── van_zyl ──
+> 
+────────────────────────────────────────────────────────────────────────────────
+  | Fable 5 | mythos_van_zyl | ctx 12% | 5h 93% | 7d 21% |
+  ⏵⏵ bypass permissions on (shift+tab to cycle)
+                                                         Remote Control active
+
+
+● User answered Claude's questions:
+  ⎿  · During implementation, how should each milestone's visual output be
+     verified — should the agent drive Chrome itself, or rely on you to look at      the screen? → Agent-driven via DevTools MCP (Recommended)
+──────────────────────────────────────────────────────────────────────────────── [ ] Final check
+
+Any remaining requirements or overrides before I finalize the detailed
+     not a git repo. → git init here, root = this folder (Recommended)
+
+● Repo decision locked: git init in this folder. Next branch: distribution —
+  what "shipped" means for this demo.
+
+● User answered Claude's questions:
+  ⎿  · What does 'shipped' mean for this project — where does the final demo
+     need to run? → Local only, deploy-ready (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · During implementation, how should each milestone's visual output be
+     verified — should the agent drive Chrome itself, or rely on you to look at
+     the screen? → Agent-driven via DevTools MCP (Recommended)
+
+● User answered Claude's questions:
+  ⎿  · Any remaining requirements or overrides before I finalize the detailed
+     implementation plan? (Examples of things I've decided without asking:
+     Chrome-only target, 60 FPS at 0.75 render scale, Whitted ray tracing over
+     path tracing, TypeScript level configs over JSON, no ECS, one-week-scale
+     milestone sizing.) → No — finalize the plan (Recommended)
+
+● Update(PLAN.md)
+  ⎿  Added 19 lines
+       6
+       7  ---
+       8
+       9 +## 0. Decision Log — grilled and locked (2026-06-10)
+      10 +
+      11 +Design-review decisions confirmed with the project owner; these
+         + override any conflicting earlier phrasing in this document.
+      12 +
+      13 +| Decision | Locked choice |
+      14 +|---|---|
+      15 +| Target environment *(verified on the recording machine)* | Wi
+         +ndows 11 laptop, **NVIDIA RTX 3050 Laptop GPU** + Intel UHD (du
+         +al-GPU), 1920×1080 display, **Chrome 149 stable** |
+      16 +| Camera | **Orbit camera** (drag to rotate, wheel to zoom); no
+         + walk collision |
+      17 +| Mirror control | **Yaw-only, 15° detents** (Q/E), visual lerp
+         + between detents |
+      18 +| Level scope | **One polished level** (Chamber 01) — no progre
+         +ssion plumbing |
+      19 +| Art direction | **Dark vault, ember beam** — near-black brush
+         +ed metal, dim cool fill, hot orange-white beam as the dominant
+         +light |
+      20 +| Bloom | **Promoted to planned feature (M8)** — quarter-res br
+         +ight-pass + separable blur + additive composite; auto-off in pe
+         +rformance mode |
+      21 +| Audio | **Three procedural WebAudio cues** (beam hum, detent
+         +click, win chime); zero assets; `M` mute toggle |
+      22 +| Repo & workflow | **`git init` in this folder** (project root
+         +); one commit per milestone, worklog summary as commit body |
+      23 +| Distribution | **Local-only, deploy-ready** — `vite build` st
+         +atic bundle verified at M8; no hosting in scope |
+      24 +| Build verification | **Agent-driven**: Chrome DevTools MCP co
+         +nsole reads, `?selftest`, scripted interactions, screenshots sa
+         +ved to `docs/screenshots/` |
+      25 +
+      26 +---
+      27 +
+      28  ## 1. Executive Summary
+      29
+      30  **MirrorForge** is a vertical-slice demo of a small custom brow
+          ser game engine. The player stands inside a reflective chamber
+          where a light emitter fires a beam. By selecting and rotating m
+          irrors (in deterministic 15° increments), the player redirects
+          the beam until it strikes a receiver core, which unlocks the ch
+          amber and completes the puzzle.
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      57  | Runtime dependencies | **None** | Everything that ships to th
+          e browser is ours |
+      58  | Dev dependencies | `vite`, `typescript`, `vitest` | That's th
+          e whole list |
+      59
+      60 -**Browser target:** Chrome/Edge 113+ on desktop (WebGPU stable)
+         -. Firefox and Safari WebGPU support is noted as best-effort. Un
+         -supported browsers get a clean detection screen, not a broken c
+         -anvas (§4.7 justifies skipping a WebGL fallback renderer).
+      60 +**Browser target:** Chrome/Edge 113+ on desktop (WebGPU stable)
+         +; the verified recording machine runs **Chrome 149 on an RTX 30
+         +50 Laptop GPU**. Because that machine is dual-GPU (Intel UHD +
+         +RTX 3050), the renderer requests `powerPreference: 'high-perfor
+         +mance'` and the debug overlay displays the adapter name so a wr
+         +ong-GPU run is immediately visible. Firefox and Safari WebGPU s
+         +upport is best-effort. Unsupported browsers get a clean detecti
+         +on screen, not a broken canvas (§4.7 justifies skipping a WebGL
+         + fallback renderer).
+      61
+      62  ---
+      63
+
+● Update(PLAN.md)
+  ⎿  Added 2 lines, removed 1 line
+      136     - generates a primary ray from the camera (jittered sub-pix
+           el offset derived from a hash of `(pixel, frameIndex)` when ac
+           cumulating),
+      137     - loops up to `maxBounces` (default 3): finds nearest hit a
+           cross all primitives, computes direct lighting with one shadow
+            ray per light, adds emissive contribution, and — if the surfa
+           ce is mirror/metallic — continues along the reflection directi
+           on `R = D - 2*dot(D,N)*N`, multiplying throughput by the Fresn
+           el-weighted reflectance;
+      138     - blends the result into the accumulation texture: `accum =
+            (accumPrev * n + sample) / (n + 1)` via ping-pong textures.
+      139 -3. **Render pass (`blit.wgsl`):** fullscreen triangle samples
+          -the accumulation texture, applies exposure + Reinhard tonemap
+          -+ gamma, writes to the swap chain at full canvas resolution (i
+          -nternal resolution may be lower; the sampler upscales).
+      139 +3. **Bloom chain (`bloom.wgsl`, lands at M8):** a bright-pass
+          +compute shader thresholds and downsamples the accumulation tex
+          +ture to quarter resolution, followed by two separable Gaussian
+          + blur passes (H, V), producing a glow texture (~1–2 ms GPU; sk
+          +ipped entirely when bloom is off or performance mode is active
+          +).
+      140 +4. **Render pass (`blit.wgsl`):** fullscreen triangle samples
+          +the accumulation texture, additively composites the bloom glow
+          + texture, applies exposure + Reinhard tonemap + gamma, writes
+          +to the swap chain at full canvas resolution (internal resoluti
+          +on may be lower; the sampler upscales).
+      141
+      142  **What the player sees:** chrome and brushed-metal surfaces wi
+           th true reflections, mirrors reflecting mirrors (up to bounce
+           cap), glowing volumetric-looking beams (emissive capsules) tha
+           t are themselves visible in every reflective surface, hard sha
+           dows that soften as accumulation converges, and a receiver cor
+           e that floods the chamber with light on the win state.
+      143
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      139  3. **Bloom chain (`bloom.wgsl`, lands at M8):** a bright-pass
+           compute shader thresholds and downsamples the accumulation tex
+           ture to quarter resolution, followed by two separable Gaussian
+            blur passes (H, V), producing a glow texture (~1–2 ms GPU; sk
+           ipped entirely when bloom is off or performance mode is active
+           ).
+      140  4. **Render pass (`blit.wgsl`):** fullscreen triangle samples
+           the accumulation texture, additively composites the bloom glow
+            texture, applies exposure + Reinhard tonemap + gamma, writes
+           to the swap chain at full canvas resolution (internal resoluti
+           on may be lower; the sampler upscales).
+      141
+      142 -**What the player sees:** chrome and brushed-metal surfaces wi
+          -th true reflections, mirrors reflecting mirrors (up to bounce
+          -cap), glowing volumetric-looking beams (emissive capsules) tha
+          -t are themselves visible in every reflective surface, hard sha
+          -dows that soften as accumulation converges, and a receiver cor
+          -e that floods the chamber with light on the win state.
+      142 +**What the player sees:** a near-black brushed-metal vault und
+          +er a dim cool fill light; chrome and mirror surfaces with true
+          + reflections, mirrors reflecting mirrors (up to bounce cap); a
+          + hot ember beam (emissive capsules, bloom-glowing) that is the
+          + scene's dominant light source and is visible in every reflect
+          +ive surface; hard shadows that soften as accumulation converge
+          +s; and a receiver core that floods the chamber with warm light
+          + on the win state — the dark palette exists to make that befor
+          +e/after dramatic.
+      143
+      144  **Gameplay beams** are emissive capsule primitives generated e
+           ach frame from the CPU beam simulator's segment list — the vis
+           ual beam *is* the gameplay beam by construction, so the player
+            never sees a beam that disagrees with the puzzle logic.
+      145
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      289
+      290  Budgets and the arithmetic behind them:
+      291
+      292 -- **Target:** 60 FPS interactive (≤ ~12 ms GPU of the 16.6 ms
+          -frame); 30 FPS absolute floor on integrated GPUs in performanc
+          -e mode.
+      292 +- **Target:** 60 FPS interactive (≤ ~12 ms GPU of the 16.6 ms
+          +frame) on the verified recording machine (RTX 3050 Laptop GPU,
+          + Chrome 149); 30 FPS absolute floor on integrated GPUs (the ma
+          +chine's own Intel UHD is the test case) in performance mode. D
+          +ual-GPU caveat: request `powerPreference: 'high-performance'`
+          +and surface the adapter name in the overlay — a silent fallbac
+          +k to the UHD would otherwise masquerade as a perf regression.
+      293  - **Canvas & device pixel ratio:** canvas at CSS size × `min(d
+           evicePixelRatio, 2)`; the ray tracer runs at **internal resolu
+           tion = canvas × renderScale** (default 0.75, range 0.5–1.0) an
+           d the blit upscales. Resolution scale is the #1 knob: cost is
+           linear in pixel count.
+      294  - **Ray budget math** (the honest version): at 1280×720 canvas
+           , scale 0.75 ⇒ ~518k traced pixels. Worst case per pixel: 1 pr
+           imary + 3 bounces, each with up to 2 shadow rays ⇒ ≤ 12 rays.
+           At ~48 primitives, brute-force nearest-hit ⇒ ~576 intersection
+            tests per ray ⇒ worst case ~3.6×10⁹ tests/s at 60 FPS. Discre
+           te GPUs handle this; integrated GPUs are marginal — hence: mos
+           t pixels terminate early (non-reflective walls stop the bounce
+            loop after 1–2 hits), shadow rays exit on *any* hit, capsules
+            are skipped for shadow rays, and performance mode (scale 0.5,
+            2 bounces, 1 shadow ray) cuts worst case ~4×.
+      295  - **Primitive cap:** hard ceiling **64 primitives** (fixed-siz
+           e GPU buffer; brute-force loop stays cheap; no BVH needed or w
+           anted). Demo level uses ~30 including beam capsules. Beam caps
+           ule cap: 16 (`maxBeamBounces`-bounded).
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      294  - **Ray budget math** (the honest version): at 1280×720 canvas
+           , scale 0.75 ⇒ ~518k traced pixels. Worst case per pixel: 1 pr
+           imary + 3 bounces, each with up to 2 shadow rays ⇒ ≤ 12 rays.
+           At ~48 primitives, brute-force nearest-hit ⇒ ~576 intersection
+            tests per ray ⇒ worst case ~3.6×10⁹ tests/s at 60 FPS. Discre
+           te GPUs handle this; integrated GPUs are marginal — hence: mos
+           t pixels terminate early (non-reflective walls stop the bounce
+            loop after 1–2 hits), shadow rays exit on *any* hit, capsules
+            are skipped for shadow rays, and performance mode (scale 0.5,
+            2 bounces, 1 shadow ray) cuts worst case ~4×.
+      295  - **Primitive cap:** hard ceiling **64 primitives** (fixed-siz
+           e GPU buffer; brute-force loop stays cheap; no BVH needed or w
+           anted). Demo level uses ~30 including beam capsules. Beam caps
+           ule cap: 16 (`maxBeamBounces`-bounded).
+      296  - **Other caps:** bounces 1–5 (default 3), samples 1/frame (ac
+           cumulation amortizes across frames, capped at 256 then **pause
+           d** — idle costs almost nothing), GPU scene buffers all fixed-
+           size and small (≈20 KB total — `writeBuffer` upload cost is no
+           ise).
+      297 -- **Fallback ladder**, in order of application: ① drop renderS
+          -cale → ② cap bounces at 2 → ③ 1 shadow ray, no roughness jitte
+          -r → ④ surface a "performance mode" toggle in the debug overlay
+          - → ⑤ documented worst case: WebGPU absent ⇒ detection screen (
+          -§4.7). An FPS watchdog (rolling 60-frame average < 50 FPS for
+          -3 s) auto-suggests performance mode rather than silently degra
+          -ding — predictability beats magic.
+      297 +- **Fallback ladder**, in order of application: ① drop renderS
+          +cale → ② cap bounces at 2 → ③ disable bloom, 1 shadow ray, no
+          +roughness jitter → ④ surface a "performance mode" toggle in th
+          +e debug overlay → ⑤ documented worst case: WebGPU absent ⇒ det
+          +ection screen (§4.7). An FPS watchdog (rolling 60-frame averag
+          +e < 50 FPS for 3 s) auto-suggests performance mode rather than
+          + silently degrading — predictability beats magic.
+      298  - **Monitoring:** the debug overlay (§8) shows FPS, frame ms (
+           CPU-timed; GPU timestamp queries used if the adapter exposes `
+           timestamp-query`, gracefully skipped otherwise), sample count,
+            internal resolution, bounce cap, and primitive count — perfor
+           mance is *visible* from Milestone 7 onward, not guessed.
+      299
+      300  ---
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      295  - **Primitive cap:** hard ceiling **64 primitives** (fixed-siz
+           e GPU buffer; brute-force loop stays cheap; no BVH needed or w
+           anted). Demo level uses ~30 including beam capsules. Beam caps
+           ule cap: 16 (`maxBeamBounces`-bounded).
+      296  - **Other caps:** bounces 1–5 (default 3), samples 1/frame (ac
+           cumulation amortizes across frames, capped at 256 then **pause
+           d** — idle costs almost nothing), GPU scene buffers all fixed-
+           size and small (≈20 KB total — `writeBuffer` upload cost is no
+           ise).
+      297  - **Fallback ladder**, in order of application: ① drop renderS
+           cale → ② cap bounces at 2 → ③ disable bloom, 1 shadow ray, no
+           roughness jitter → ④ surface a "performance mode" toggle in th
+           e debug overlay → ⑤ documented worst case: WebGPU absent ⇒ det
+           ection screen (§4.7). An FPS watchdog (rolling 60-frame averag
+           e < 50 FPS for 3 s) auto-suggests performance mode rather than
+            silently degrading — predictability beats magic.
+      298 -- **Monitoring:** the debug overlay (§8) shows FPS, frame ms (
+          -CPU-timed; GPU timestamp queries used if the adapter exposes `
+          -timestamp-query`, gracefully skipped otherwise), sample count,
+          - internal resolution, bounce cap, and primitive count — perfor
+          -mance is *visible* from Milestone 7 onward, not guessed.
+      298 +- **Monitoring:** the debug overlay (§8) shows the GPU adapter
+          + name, FPS, frame ms (CPU-timed; GPU timestamp queries used if
+          + the adapter exposes `timestamp-query`, gracefully skipped oth
+          +erwise), sample count, internal resolution, bounce cap, and pr
+          +imitive count — performance is *visible* from Milestone 7 onwa
+          +rd, not guessed.
+      299
+      300  ---
+      301
+
+● Update(PLAN.md)
+  ⎿  Added 1 line
+      314  | Click mirror | Select it (selection glow) |
+      315  | `Q` / `E` (or `←`/`→`) | Rotate selected mirror ±15° about i
+           ts vertical axis |
+      316  | `R` | Reset level |
+      317 +| `M` | Mute/unmute audio |
+      318  | `` ` `` | Toggle debug overlay |
+      319  | `P` | Toggle performance mode |
+      320
+
+● Update(PLAN.md)
+  ⎿  Added 2 lines, removed 1 line
+      326  - *Beam:* white-hot core with colored halo (emissive capsules)
+           ; visibly *dies* on absorbing surfaces with a soft glow decal-
+           like hot spot (brightened hit-point lighting).
+      327  - *Mirror states:* faint pulse on hover, rim glow while select
+           ed, beam reflections on a mirror light it up naturally (the re
+           nderer does this for free).
+      328  - *Near-miss:* if the beam terminates within 1 m of the receiv
+           er, the receiver emits a faint flicker — "warmer/colder" steer
+           ing without any UI.
+      329 -- *Win:* receiver hit (debounced) → core emissive ramps 0→full
+          - over 0.6 s, flooding the chamber with new light (point light
+          -activates — the ray tracer makes this transformative), door pa
+          -nel slides open over 1.2 s revealing bright volume, HUD shows
+          -**"CHAMBER UNLOCKED"** with elapsed time + bounce count, then
+          -a **Restart** button. Camera does a slow 5° auto-orbit during
+          -the win state.
+      329 +- *Audio:* three procedural WebAudio cues, zero asset files —
+          +a low beam hum (gain tied to total beam length), a mechanical
+          +click per mirror detent, and a rising win chime layered under
+          +a door rumble. Audio context initializes on first user gesture
+          + (browser autoplay policy); `M` toggles mute; a muted icon sho
+          +ws in the HUD corner.
+      330 +- *Win:* receiver hit (debounced) → core emissive ramps 0→full
+          + over 0.6 s, flooding the chamber with new light (point light
+          +activates — the ray tracer makes this transformative), door pa
+          +nel slides open over 1.2 s revealing bright volume, win chime
+          ++ door rumble play, HUD shows **"CHAMBER UNLOCKED"** with elap
+          +sed time + bounce count, then a **Restart** button. Camera doe
+          +s a slow 5° auto-orbit during the win state.
+      331  - *Reset/restart:* `R` or the button restores level-defined mi
+           rror angles, clears solved state, re-traces the beam, resets a
+           ccumulation.
+      332
+      333  **Win condition, precisely:** `BeamSimulator` reports `hitRece
+           iver === true` continuously for 200 ms ⇒ `GameState` transitio
+           ns `playing → solved`. Deterministic, unit-testable, no GPU in
+           volvement.
+
+● Update(PLAN.md)
+  ⎿  Added 2 lines, removed 1 line
+      362  LevelLoader       — validates level config, instantiates Scene
+           , applies material table
+      363  DebugOverlay      — DOM panel: stats, beam termination reason,
+            parameter toggles
+      364  PerformanceMonitor— rolling FPS/frame-time stats; watchdog (§6
+           .8); feeds DebugOverlay
+      365 -HUD               — DOM: title card, controls hint, win banner
+          -, restart button
+      365 +HUD               — DOM: title card, controls hint, win banner
+          +, restart button, mute indicator
+      366 +AudioCues         — procedural WebAudio (beam hum, detent clic
+          +k, win chime); lazy init on first gesture; mute state
+      367  ```
+      368
+      369  **Data flow per frame:** `InputManager → Camera/PuzzleSystem m
+           utations → (if scene dirty) BeamSimulator.trace → Scene rebuil
+           ds beam capsules → Renderer uploads dirty buffers + resets acc
+           umulation → compute → blit → PerformanceMonitor sample → Debug
+           Overlay/HUD DOM patch`. Strictly one-directional; no subsystem
+            reaches backward.
+
+● Update(PLAN.md)
+  ⎿  Added 2 lines, removed 1 line
+      376
+      377  **Pipelines:**
+      378  - **Compute pipeline** — `raytrace.wgsl`, entry `main`, workgr
+           oup 8×8, dispatched `ceil(W/8) × ceil(H/8)` at internal resolu
+           tion.
+      379 -- **Render pipeline** — `blit.wgsl`, vertex entry emits a full
+          -screen triangle from `@builtin(vertex_index)` (no vertex buffe
+          -r — the entire project ships **zero vertex buffers**), fragmen
+          -t samples accumulation, tonemaps, writes swap-chain format.
+      379 +- **Bloom pipelines (M8)** — `bloom.wgsl`: a bright-pass/downs
+          +ample compute pipeline (accumulation → quarter-res glow textur
+          +e with luminance threshold) plus a separable Gaussian blur com
+          +pute pipeline dispatched twice (horizontal, vertical). All thr
+          +ee dispatches skipped when bloom is off or performance mode is
+          + active.
+      380 +- **Render pipeline** — `blit.wgsl`, vertex entry emits a full
+          +screen triangle from `@builtin(vertex_index)` (no vertex buffe
+          +r — the entire project ships **zero vertex buffers**), fragmen
+          +t samples accumulation, additively composites the glow texture
+          +, tonemaps, writes swap-chain format.
+      381
+      382  **Bind groups:**
+      383
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      419  struct Light { position: vec4f, color: vec4f, params: vec4f }
+            // radius, falloffK, enabled
+      420  ```
+      421
+      422 -**Frame encoding:** one `device.createCommandEncoder()` → `beg
+          -inComputePass` (timestamp writes if available) → dispatch → en
+          -d → `beginRenderPass(swapchain view)` → blit draw(3) → end → `
+          -queue.submit([encoder.finish()])`. One encoder, two passes, on
+          -e submit per frame.
+      422 +**Frame encoding:** one `device.createCommandEncoder()` → `beg
+          +inComputePass` (timestamp writes if available) → dispatch → en
+          +d → *(bloom enabled: three small compute passes — bright-pass,
+          + blur H, blur V)* → `beginRenderPass(swapchain view)` → blit d
+          +raw(3) → end → `queue.submit([encoder.finish()])`. One encoder
+          +, two to five passes, one submit per frame.
+      423
+      424  **WGSL organization:** `raytrace.wgsl` (entry + bounce loop),
+           `intersect.wgsl` (all §6.3 functions), `shading.wgsl` (Lambert
+           /Schlick/tonemap helpers), `rand.wgsl` (PCG hash), `blit.wgsl`
+           . WGSL has no `#include` — `ShaderManager` performs naive stri
+           ng concatenation in declared order, which is the standard, dep
+           endency-free solution; compile errors are surfaced with `getCo
+           mpilationInfo()` mapped back to the concatenated source with f
+           ile-boundary line offsets logged.
+      425
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      467    name: 'Chamber 01 — Ignition',
+      468    camera:  { target: v(0, 2, 0), distance: 14, yawDeg: 35, pit
+           chDeg: 22 },
+      469    materials: [
+      470 -    { id: 'wall',    albedo: v(0.42, 0.45, 0.50), roughness: 0
+          -.9, metallic: 0, emissive: V0, emissiveStrength: 0, reflectivi
+          -ty: 0.04 },
+      470 +    { id: 'wall',    albedo: v(0.09, 0.10, 0.12), roughness: 0
+          +.85, metallic: 0, emissive: V0, emissiveStrength: 0, reflectiv
+          +ity: 0.04 },  // near-black vault steel (dark-vault art direct
+          +ion)
+      471      { id: 'mirror',  albedo: v(0.95, 0.97, 1.00), roughness: 0
+           .02, metallic: 1, emissive: V0, emissiveStrength: 0, reflectiv
+           ity: 0.92 },
+      472      { id: 'chrome',  albedo: v(0.85, 0.88, 0.90), roughness: 0
+           .08, metallic: 1, emissive: V0, emissiveStrength: 0, reflectiv
+           ity: 0.85 },
+      473      { id: 'beam',    albedo: V0, roughness: 1, metallic: 0, em
+           issive: v(1.0, 0.45, 0.15), emissiveStrength: 6, reflectivity:
+            0 },
+
+● Update(PLAN.md)
+  ⎿  Added 5 lines, removed 1 line
+      495  ## 12. Project Folder Structure
+      496
+      497  ```
+      498 -mirrorforge/
+      498 +mythos_van_zyl/                 # project root = git repo root
+          + (decision log: git init here)
+      499 +├── .gitignore                  # node_modules/, dist/
+      500  ├── index.html                  # canvas + HUD/overlay DOM roo
+           ts
+      501  ├── package.json                # deps: none; devDeps: vite, t
+           ypescript, vitest
+      502  ├── tsconfig.json               # strict: true
+      503  ├── vite.config.ts
+      504  ├── CLAUDE.md                   # agent rules file (§18)
+      505  ├── PLAN.md                     # this document
+      506 +├── PROMPT.md                   # original project brief
+      507  ├── docs/
+      508  │   ├── math-reference.md       # §6 formulas + shared test-ve
+           ctor rationale
+      509  │   ├── webgpu-notes.md         # API sequence, WGSL alignment
+            rules, gotchas
+      510 +│   ├── worklog.md              # per-milestone summaries (age
+          +nt context anchor)
+      511 +│   ├── screenshots/            # per-milestone verification c
+          +aptures (DevTools MCP)
+      512  │   └── acceptance.md           # §19 checklist, ticked per mi
+           lestone
+      513  ├── public/                     # (empty — no assets; everythi
+           ng procedural)
+      514  ├── src/
+
+● Update(PLAN.md)
+  ⎿  Added 2 lines, removed 2 lines
+      521  │   │   ├── input/  InputManager.ts  Picking.ts
+      522  │   │   └── debug/  DebugOverlay.ts  PerformanceMonitor.ts
+      523  │   ├── math/        Vec3.ts  Mat4.ts  Ray.ts  intersect.ts  r
+           eflect.ts  hash.ts
+      524 -│   ├── game/        BeamSimulator.ts  PuzzleSystem.ts  HUD.ts
+      524 +│   ├── game/        BeamSimulator.ts  PuzzleSystem.ts  HUD.ts
+          +  AudioCues.ts
+      525  │   │   └── levels/  chamber01.ts
+      526 -│   └── shaders/     raytrace.wgsl  intersect.wgsl  shading.wg
+          -sl  rand.wgsl  blit.wgsl
+      526 +│   └── shaders/     raytrace.wgsl  intersect.wgsl  shading.wg
+          +sl  rand.wgsl  bloom.wgsl  blit.wgsl
+      527  └── tests/
+      528      ├── vec3.test.ts  mat4.test.ts  intersect.test.ts  reflect
+           .test.ts
+      529      ├── packer.test.ts  beam.test.ts  level.test.ts
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      536
+      537  ## 13. Implementation Milestones
+      538
+      539 -Each milestone ends with something visible and a hard done-gat
+          -e. No milestone begins until the previous one's done criteria
+          -are met and summarized.
+      539 +Each milestone ends with something visible and a hard done-gat
+          +e. No milestone begins until the previous one's done criteria
+          +are met and summarized. **Every milestone closes the same way:
+          +** agent-driven browser verification (start the dev server, dr
+          +ive Chrome via the DevTools MCP tools — read the console, run
+          +`?selftest`, capture screenshots into `docs/screenshots/mN-*.p
+          +ng`), a worklog entry in `docs/worklog.md`, and a **git commit
+          +** whose message body is that worklog summary. Each milestone
+          +below also carries a **Task order** line — the intended implem
+          +entation sequence within the milestone.
+      540
+      541  ### Milestone 1 — WebGPU initializes and clears the canvas
+      542  - **Goal:** Project scaffold; WebGPU device acquired; canvas c
+           leared to a color via a trivial compute-write + blit; unsuppor
+           ted-browser screen works.
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      539  Each milestone ends with something visible and a hard done-gat
+           e. No milestone begins until the previous one's done criteria
+           are met and summarized. **Every milestone closes the same way:
+           ** agent-driven browser verification (start the dev server, dr
+           ive Chrome via the DevTools MCP tools — read the console, run
+           `?selftest`, capture screenshots into `docs/screenshots/mN-*.p
+           ng`), a worklog entry in `docs/worklog.md`, and a **git commit
+           ** whose message body is that worklog summary. Each milestone
+           below also carries a **Task order** line — the intended implem
+           entation sequence within the milestone.
+      540
+      541  ### Milestone 1 — WebGPU initializes and clears the canvas
+      542 -- **Goal:** Project scaffold; WebGPU device acquired; canvas c
+          -leared to a color via a trivial compute-write + blit; unsuppor
+          -ted-browser screen works.
+      542 +- **Goal:** Repo + project scaffold (`git init`, `.gitignore`,
+          + first commit); WebGPU device acquired; canvas cleared to a co
+          +lor via a trivial compute-write + blit; unsupported-browser sc
+          +reen works.
+      543  - **Files:** `index.html`, configs, `main.ts`, `engine/gpu/Web
+           GPUDeviceManager.ts`, `ShaderManager.ts`, `PipelineManager.ts`
+           , minimal `Renderer.ts`, `shaders/blit.wgsl`, stub `raytrace.w
+           gsl` (writes a UV gradient), `GameLoop.ts`.
+      544  - **Key decisions:** ping-pong texture scaffolding exists from
+            day one (even while trivial); preferred canvas format; resize
+            handling.
+      545  - **Visible output:** full-window animated UV gradient (proves
+            compute → texture → blit end-to-end); clean error screen when
+            `navigator.gpu` is absent.
+
+● Update(PLAN.md)
+  ⎿  Added 2 lines, removed 1 line
+      544  - **Key decisions:** ping-pong texture scaffolding exists from
+            day one (even while trivial); preferred canvas format; resize
+            handling.
+      545  - **Visible output:** full-window animated UV gradient (proves
+            compute → texture → blit end-to-end); clean error screen when
+            `navigator.gpu` is absent.
+      546  - **Tests/checks:** `npm run dev` serves; zero console errors/
+           warnings; gradient animates (frameIndex uniform reaches the sh
+           ader); resize doesn't crash.
+      547 +- **Task order:** `git init` + `.gitignore` → package.json/tsc
+          +onfig/vite.config/index.html → WebGPUDeviceManager (+ `?nogpu`
+          + fail screen) → ShaderManager → PipelineManager + ping-pong te
+          +xtures → gradient `raytrace.wgsl` stub + `blit.wgsl` → GameLoo
+          +p + resize handling → DevTools MCP verification → worklog + co
+          +mmit.
+      548  - **Risks:** WGSL/bind-group boilerplate errors — kept trivial
+            on purpose so plumbing bugs surface against the simplest poss
+           ible shader.
+      548 -- **Done:** gradient on screen, console clean, detection scree
+          -n verified (override flag), summary written.
+      549 +- **Done:** gradient on screen, console clean (verified via De
+          +vTools MCP, screenshot saved), detection screen verified (`?no
+          +gpu`), summary written, committed.
+      550
+      551  ### Milestone 2 — Camera and scene render basic geometry
+      552  - **Goal:** Real ray tracer skeleton: camera rays, nearest-hit
+            over packed primitives, flat normal-shaded output, orbit came
+           ra.
+
+● Update(PLAN.md)
+  ⎿  Added 1 line
+      554  - **Key decisions:** camera-basis ray generation (§6.2); 64-pr
+           imitive fixed buffers; struct layouts locked and tested *now*.
+      555  - **Visible output:** normal-colored 3D scene; orbit/zoom work
+           s; geometry is correct from every angle.
+      556  - **Tests/checks:** vec3/mat4/intersect unit suites green (inc
+           l. shared vectors v1); packer layout tests green; visual check
+            — sphere silhouettes round, plane horizon straight, no acne s
+           peckle.
+      557 +- **Task order:** Vec3/Mat4/Ray + unit tests → `intersect.ts`
+          ++ tests + shared vectors v1 → Camera (orbit + `rayThrough`) →
+          +Scene + hardcoded test scene → ScenePacker + layout tests → `i
+          +ntersect.wgsl` + normal-shaded `raytrace.wgsl` → InputManager
+          +(orbit/zoom) → build and run `?parity` harness → DevTools MCP
+          +verification + screenshots → worklog + commit.
+      558  - **Risks:** **WGSL struct alignment mismatch** (top plumbing
+           risk of the whole project — geometry garbage/invisible). Mitig
+           ation: layout unit tests + a single-sphere debug scene to bise
+           ct.
+      559  - **Done:** orbitable normal-shaded scene, all tests green, su
+           mmary written.
+      560
+
+● Update(PLAN.md)
+  ⎿  Added 1 line
+      564  - **Key decisions:** falloff `1/(1+k·d²)`; shadow-ray any-hit
+           early exit; tonemap in blit (accumulation stays linear HDR).
+      565  - **Visible output:** lit scene with correct hard shadows; an
+           emissive sphere glows; materials visibly differ.
+      566  - **Tests/checks:** shadow geometry sanity (light directly abo
+           ve box ⇒ shadow directly below); no negative/NaN flicker; cons
+           ole clean.
+      567 +- **Task order:** Material/Light types + packing → `shading.wg
+          +sl` (Lambert + shadow rays + falloff) → emissive support → ton
+          +emap/exposure in `blit.wgsl` → test-scene material pass → unit
+          + suite green → DevTools MCP verification (shadow-sanity screen
+          +shots) → worklog + commit.
+      568  - **Risks:** shadow acne / energy blowups — EPS offsets per §6
+           .3, clamp accumulated radiance.
+      569  - **Done:** lit shadowed scene matches checklist, summary writ
+           ten.
+      570
+
+● Update(PLAN.md)
+  ⎿  Added 1 line
+      574  - **Key decisions:** maxBounces = 3 default; Fresnel-weighted
+           throughput; jitter only when `flags.accumulate`; 256-sample ca
+           p then pause.
+      575  - **Visible output:** *the money shot* — chrome spheres reflec
+           ting the room, mirrors reflecting mirrors, image visibly refin
+           ing when the camera stops.
+      576  - **Tests/checks:** reflect() unit tests vs hand-computed case
+           s (45° plane, etc.); visual — reflections move correctly with
+           orbit, accumulation resets on move; FPS ≥ 60 on dev machine at
+            scale 0.75, measured.
+      577 +- **Task order:** `rand.wgsl` (PCG hash) → iterative bounce lo
+          +op with throughput + Schlick → accumulation reset wiring (scen
+          +e/camera dirty → sampleCount 0) → sub-pixel AA jitter → emitte
+          +r-disc soft shadows → roughness cone jitter → measure + record
+          + FPS at standard settings → DevTools MCP verification (money-s
+          +hot screenshots) → worklog + commit.
+      578  - **Risks:** first real perf wall (§6.8 math); bounce-loop thr
+           oughput bugs (energy gain). Mitigation: knobs already exist —
+           measure, drop scale/bounces, record numbers.
+      579  - **Done:** screenshot-worthy reflective scene at ≥60 FPS (dev
+            machine), tests green, perf numbers recorded in summary.
+      580
+
+● Update(PLAN.md)
+  ⎿  Added 1 line
+      584  - **Key decisions:** beam capsules excluded from gameplay hits
+            *and* shadow rays; re-trace only on invalidation; 15° detents
+            land here.
+      585  - **Visible output:** glowing beam firing, bouncing off mirror
+           s, **visible in reflections**; click-select + Q/E rotation ste
+           ers it live.
+      586  - **Tests/checks:** beam unit suite — straight-line miss, 1-bo
+           unce, 2-bounce, absorb, escape, maxBounces, EPS regression (be
+           am leaving a mirror must not re-hit it); shared test vectors v
+           2 (TS↔WGSL parity); picking accuracy spot-check.
+      587 +- **Task order:** capsule intersection TS + WGSL + shared vect
+          +ors v2 → `BeamSimulator` + full unit suite → beam-capsule rege
+          +neration in Scene → Picking → select/rotate input + detent ler
+          +p → re-run `?parity` → DevTools MCP verification (beam-steerin
+          +g screenshots) → worklog + commit.
+      588  - **Risks:** **CPU/GPU divergence** (visual beam vs logical be
+           am disagree — R6) and self-intersection at detent boundaries.
+           Mitigation: parity vectors, identical EPS constants imported f
+           rom one module, debug dump of beam polyline.
+      589  - **Done:** steerable multi-bounce beam, all beam tests green,
+            beam path identical in overlay dump and on screen.
+      590
+
+● Update(PLAN.md)
+  ⎿  Added 1 line
+      594  - **Key decisions:** 200 ms win debounce; door as animated qua
+           d (slides, marks primitives dirty); win-state auto-orbit.
+      595  - **Visible output:** load → title → play → solve → "CHAMBER U
+           NLOCKED" → restart. A stranger can solve it unprompted.
+      596  - **Tests/checks:** level test asserts `solutionHint` angles s
+           olve the level **and** initial angles don't; FSM transition te
+           sts; manual full playthrough ×3 including reset-mid-game.
+      597 +- **Task order:** `chamber01.ts` + LevelLoader validation → Ga
+          +meState FSM + PuzzleSystem (debounce) → receiver energize + do
+          +or animation → HUD (title/controls/win/restart) → solvability
+          ++ FSM tests → scripted DevTools MCP playthrough (click mirror,
+          + send detent keys, assert win banner, restart) → manual playth
+          +rough ×3 → worklog + commit.
+      598  - **Risks:** puzzle too easy/unreadable (tune mirror/pillar pl
+           acement — content risk, not code risk); win flicker (debounce
+           covers it).
+      599  - **Done:** complete playthrough works, level/FSM tests green,
+            one playtest by someone who didn't build it (or honest fresh-
+           eyes pass), summary written.
+      600
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      602  - **Goal:** Observability + the §6.8 fallback ladder, user-vis
+           ible.
+      603  - **Files:** `DebugOverlay.ts`, `PerformanceMonitor.ts`, perf-
+           mode plumbing through `Renderer`/uniforms (`P` toggle, scale/b
+           ounce knobs), optional GPU timestamps, FPS watchdog.
+      604  - **Key decisions:** overlay is DOM (toggle `` ` ``); watchdog
+            *suggests* rather than auto-switches; perf mode = scale 0.5 +
+            2 bounces + 1 shadow ray.
+      605 -- **Visible output:** overlay with FPS / frame-ms / samples /
+          -internal res / bounce cap / prim count / beam termination reas
+          -on; perf toggle visibly trades sharpness for speed.
+      605 +- **Visible output:** overlay with GPU adapter name (catches t
+          +he dual-GPU laptop silently running on the Intel UHD instead o
+          +f the RTX 3050) / FPS / frame-ms / samples / internal res / bo
+          +unce cap / prim count / beam termination reason; perf toggle v
+          +isibly trades sharpness for speed.
+      606  - **Tests/checks:** overlay numbers sane vs devtools; perf mod
+           e hits ≥30 FPS with throttled GPU (devtools/integrated); zero
+           per-frame allocations in steady state (heap snapshot flat).
+      607  - **Risks:** GC hitches from per-frame garbage — fix by reusin
+           g buffers/objects (rule in §18).
+      608  - **Done:** overlay accurate, perf mode meets floor, no-alloca
+           tion check passes, summary written.
+
+● Update(PLAN.md)
+  ⎿  Added 1 line
+      604  - **Key decisions:** overlay is DOM (toggle `` ` ``); watchdog
+            *suggests* rather than auto-switches; perf mode = scale 0.5 +
+            2 bounces + 1 shadow ray.
+      605  - **Visible output:** overlay with GPU adapter name (catches t
+           he dual-GPU laptop silently running on the Intel UHD instead o
+           f the RTX 3050) / FPS / frame-ms / samples / internal res / bo
+           unce cap / prim count / beam termination reason; perf toggle v
+           isibly trades sharpness for speed.
+      606  - **Tests/checks:** overlay numbers sane vs devtools; perf mod
+           e hits ≥30 FPS with throttled GPU (devtools/integrated); zero
+           per-frame allocations in steady state (heap snapshot flat).
+      607 +- **Task order:** PerformanceMonitor (rolling stats) → DebugOv
+          +erlay (stats incl. adapter name + termination reason + toggles
+          +) → perf-mode plumbing (`P`) → FPS watchdog toast → optional G
+          +PU timestamps → heap-flat check + throttled-GPU perf run → Dev
+          +Tools MCP verification → worklog + commit.
+      608  - **Risks:** GC hitches from per-frame garbage — fix by reusin
+           g buffers/objects (rule in §18).
+      609  - **Done:** overlay accurate, perf mode meets floor, no-alloca
+           tion check passes, summary written.
+      610
+
+● Update(PLAN.md)
+  ⎿  Added 9 lines, removed 8 lines
+      608  - **Risks:** GC hitches from per-frame garbage — fix by reusin
+           g buffers/objects (rule in §18).
+      609  - **Done:** overlay accurate, perf mode meets floor, no-alloca
+           tion check passes, summary written.
+      610
+      611 -### Milestone 8 — Polish and final demo
+      612 -- **Goal:** Make it *feel* finished: title card, feedback ladd
+          -er polish (§7), near-miss flicker, hit hot-spot, color/exposur
+          -e tuning, README, full acceptance pass.
+      613 -- **Files:** `HUD.ts`/CSS polish, material/lighting tuning in
+          -`chamber01.ts`, `main.ts` boot fade-in, `README.md`, `docs/acc
+          -eptance.md` final pass.
+      614 -- **Key decisions:** scope-freeze — *no new systems* (bloom, a
+          -udio, level 2 are all cut by default; bloom only if every acce
+          -ptance box is already ticked and FPS headroom exists).
+      615 -- **Visible output:** the YouTube-ready demo: fade-in to a gor
+          -geous reflective chamber, 60-second solve, dramatic win.
+      616 -- **Tests/checks:** **entire §19 acceptance checklist**, full
+          -unit suite, `vite build` + `vite preview` smoke test (prod bun
+          -dle, not just dev), fresh-profile browser run (no cached state
+          -), final screenshots + console-clean capture.
+      617 -- **Risks:** scope creep (frozen scope list); "polish" regress
+          -ions breaking gameplay (re-run level tests after every tuning
+          -pass).
+      618 -- **Done:** every acceptance criterion ticked with evidence, p
+          -roduction build runs clean, final summary written.
+      611 +### Milestone 8 — Bloom, audio, and final polish
+      612 +- **Goal:** The two planned presentation systems (bloom, audio
+          + cues) plus feel-polish: title card, feedback ladder (§7), nea
+          +r-miss flicker, hit hot-spot, color/exposure tuning for the da
+          +rk-vault palette, README, full acceptance pass.
+      613 +- **Files:** `shaders/bloom.wgsl`, `PipelineManager.ts`/`Rende
+          +rer.ts` (bloom chain + toggle), `game/AudioCues.ts`, `HUD.ts`/
+          +CSS polish (incl. mute indicator), material/lighting tuning in
+          + `chamber01.ts`, `main.ts` boot fade-in, `README.md`, `docs/ac
+          +ceptance.md` final pass.
+      614 +- **Key decisions:** bloom = quarter-res bright-pass + separab
+          +le Gaussian + additive composite in blit, auto-disabled in per
+          +formance mode; audio = exactly three procedural cues (hum/clic
+          +k/chime), lazy-initialized on first gesture, zero assets; scop
+          +e-freeze beyond that — extra levels, refraction, meshes, fulle
+          +r soundscape stay cut.
+      615 +- **Task order:** bloom chain + overlay toggle + perf-mode aut
+          +o-off → AudioCues (hum, detent click, win chime + `M` mute) →
+          +art pass (materials, lights, exposure for the dark vault) → bo
+          +ot fade-in + HUD polish → near-miss flicker + hit hot-spot → R
+          +EADME → full acceptance pass + production build verification →
+          + final screenshots → worklog + final commit.
+      616 +- **Visible output:** the YouTube-ready demo: fade-in to a nea
+          +r-black vault, an ember beam blooming hot against the dark, a
+          +60–90 second solve, and a dramatic light-flood win scored by t
+          +he chime and door rumble.
+      617 +- **Tests/checks:** **entire §19 acceptance checklist**, full
+          +unit suite, `vite build` + `vite preview` smoke test (prod bun
+          +dle, not just dev), fresh-profile browser run (no cached state
+          +), bloom on/off and mute toggles verified, FPS re-measured wit
+          +h bloom on (≥60 on the dev machine), final screenshots + conso
+          +le-clean capture.
+      618 +- **Risks:** bloom oversaturating the dark scene (tune thresho
+          +ld/strength; glow should come from emissives only); audio anno
+          +yance (cues are short and mutable); "polish" regressions break
+          +ing gameplay (re-run level tests after every tuning pass).
+      619 +- **Done:** every acceptance criterion ticked with evidence, p
+          +roduction build runs clean with bloom + audio live, final summ
+          +ary written and committed.
+      620
+      621  ---
+      622
+
+● Update(PLAN.md)
+  ⎿  Added 2 lines
+      634
+      635  **Browser smoke test:** `?selftest` boot mode runs: WebGPU ini
+           t OK → pipelines compile (zero `getCompilationInfo` errors) →
+           one frame renders → center-pixel readback is non-black → beam
+           sim on the live level returns a result → prints `SELFTEST PASS
+           ` to console and DOM. Cheap to run after every milestone; triv
+           ially screenshot-able as proof.
+      636
+      637 +**Agent-driven browser verification:** the build is verified b
+          +y the agent itself driving Chrome through the DevTools MCP too
+          +ls at every milestone: start `npm run dev`, open the page, rea
+          +d the console (zero errors/warnings tolerated), run `?selftest
+          +` (and `?parity` where required), execute scripted interaction
+          +s (Milestone 6's playthrough: click a mirror, send detent keys
+          +, assert the win banner appears, restart), and capture screens
+          +hots into `docs/screenshots/mN-*.png` as durable evidence. The
+          + human only spot-checks the aesthetic gates (M4 reflections, M
+          +6 playthrough feel, M8 final).
+      638 +
+      639  **Manual visual checklist** (per affected milestone; kept in `
+           docs/acceptance.md`): sphere silhouettes round at screen edges
+           ; reflections track orbit correctly; mirror-in-mirror visible
+           at bounce 2+; accumulation refines when idle and resets on mov
+           e; beam render matches beam-debug polyline dump; shadows on th
+           e correct side; no acne/fireflies/NaN speckle; win sequence fi
+           res exactly once.
+      640
+      641  **Performance checklist:** dev machine ≥60 FPS at scale 0.75 /
+            3 bounces; perf mode ≥30 FPS under GPU throttling; accumulati
+           on paused at 256 samples (near-idle GPU); steady-state heap fl
+           at over 60 s.
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      661
+      662  | # | Risk | Likelihood / Impact | Mitigation |
+      663  |---|---|---|---|
+      664 -| R1 | **WebGPU availability** on the demo machine/browser | L
+          -ow / Fatal | Pin demo to Chrome/Edge stable ≥113 desktop; capa
+          -bility check with styled fail screen (M1); verify on the actua
+          -l recording machine at M1, not M8. |
+      664 +| R1 | **WebGPU availability / wrong GPU** on the demo machine
+          + | Very low / Fatal | Verified up front: the recording machine
+          + runs Chrome 149 with an RTX 3050 Laptop GPU. Residual risk is
+          + dual-GPU adapter selection (Chrome landing on the Intel UHD):
+          + mitigated by `powerPreference: 'high-performance'` plus the a
+          +dapter name displayed in the debug overlay (M7). Capability ch
+          +eck with styled fail screen (M1). |
+      665  | R2 | **WGSL shader bugs** — silent garbage, no debugger | Hi
+           gh / High | Milestone ladder isolates shader features one at a
+            time; debug-view modes baked into `raytrace.wgsl` (output nor
+           mals / depth / bounce-count heatmap via a uniform flag); `getC
+           ompilationInfo` surfaced loudly; parity harness for the math.
+           |
+      666  | R3 | **Struct layout mismatch** (TS packing vs WGSL alignmen
+           t) | High / High (classic silent failure) | One `ScenePacker`
+           module owns all offsets; stride/offset unit tests; vec3-paddin
+           g rule documented in `docs/webgpu-notes.md`; single-sphere bis
+           ect scene. |
+      667  | R4 | **Performance below target** on weaker GPUs | Medium /
+           Medium | §6.8 budget math done up front; knobs live from M4; p
+           erf floor tested under throttling at M7; perf mode is a featur
+           e, not an apology. |
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      672  | R9 | **Debugging GPU code blindly** | High / Medium | Everyt
+           hing decision-bearing runs on CPU where real debugging exists;
+            GPU debug-view flag; parity harness readback; "render the sim
+           plest failing case" discipline. |
+      673  | R10 | **Visual output underwhelms** | Low–Med / High (it's a
+            showcase) | Renderer choice maximizes wow-per-effort (true re
+           flections + emissive beams); chrome decor exists purely for sp
+           ectacle; Fresnel + accumulation polish; M4 explicitly gates on
+            "screenshot-worthy"; documented emergency de-scope: §4.6's 2D
+            presentation of the same beam sim if GPU work collapses (dras
+           tic, never expected, but a floor exists). |
+      674  | R11 | **Gameplay too complicated/opaque** | Low / Medium | O
+           ne verb, one room, 15° detents, near-miss feedback; M6 fresh-e
+           yes playtest; tune content, not systems. |
+      675 -| R12 | **Scope creep** (bloom! audio! level 2! refraction!) |
+          - High / Medium | Frozen milestone scope; M8 cut list pre-writt
+          -en; any new idea lands in README "future work", not code. |
+      675 +| R12 | **Scope creep** (level 2! refraction! meshes! fuller s
+          +oundscape!) | High / Medium | Bloom and the three audio cues a
+          +re now *planned* (M8, decision log) — everything else stays on
+          + the pre-written cut list; frozen milestone scope; any new ide
+          +a lands in README "future work", not code. |
+      676
+      677  ---
+      678
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      690  - In-plan: sample level (§11), control scheme (§7), expected f
+           inal output description (§5, §7 win sequence), folder map (§12
+           ).
+      691
+      692  ### M — Map
+      693 -The milestone map is §13: eight ordered milestones, each carry
+          -ing goal / files / key decisions / visible output / tests / ri
+          -sks / done-criteria. Execution discipline: one milestone per w
+          -ork session where possible; done-criteria are gates, not sugge
+          -stions; each milestone ends with a written summary (what chang
+          -ed, what was verified, current FPS, open issues) appended to a
+          - running `docs/worklog.md` — this is the agent's context-recov
+          -ery anchor (R8).
+      693 +The milestone map is §13: eight ordered milestones, each carry
+          +ing goal / files / key decisions / visible output / tests / ri
+          +sks / done-criteria. Execution discipline: one milestone per w
+          +ork session where possible; done-criteria are gates, not sugge
+          +stions; each milestone ends with a written summary (what chang
+          +ed, what was verified, current FPS, open issues) appended to a
+          + running `docs/worklog.md` — this is the agent's context-recov
+          +ery anchor (R8) — and a git commit whose message body is that
+          +summary.
+      694
+      695  ### P — Proof
+      696  Per milestone and at the end:
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      695  ### P — Proof
+      696  Per milestone and at the end:
+      697  - **Commands:** `npm run dev` (serve), `npm test` (unit suites
+           ), `npm run build && npm run preview` (production smoke, M8).
+      698 -- **Browser checks:** zero console errors/warnings; `?selftest
+          -` prints `SELFTEST PASS`; `?parity` prints all-PASS (M2/M5+);
+          -WebGPU-absent path shows the detection screen.
+      698 +- **Browser checks (agent-driven via Chrome DevTools MCP):** z
+          +ero console errors/warnings; `?selftest` prints `SELFTEST PASS
+          +ts/` every milestone.
+      699  - **Visual proof:** per-milestone screenshot set (the §14 visu
+           al checklist as captions); M4's reflection money-shot; M6 full
+            playthrough recording.
+      700  - **Performance proof:** overlay screenshot showing FPS ≥60 (d
+           ev machine, standard settings) and ≥30 (throttled, perf mode);
+            accumulation-pause confirmed at idle.
+      701  - **Gameplay proof:** scripted playthrough — load, fail-state
+           beam visible, rotate A then B, win sequence, restart, replay;
+           level test proving `solutionHint` solves and initial state doe
+           sn't.
+
+● Last batch: the agent rules draft, acceptance criteria, and the Milestone 1
+  kickoff prompt.
+
+● Update(PLAN.md)
+  ⎿  Added 5 lines, removed 1 line
+      744  - Optimize only with a measurement in hand. The two sanctioned
+            knobs are renderScale and maxBounces; new optimization machin
+           ery needs a recorded justification.
+      745
+      746  ## Scope
+      747 -- The Milestone 8 cut list (bloom, audio, extra levels, refrac
+          -tion, meshes, BVH) is OFF the table unless every acceptance cr
+          -iterion is already ticked.
+      747 +- Bloom (quarter-res chain, M8) and the three procedural audio
+          + cues (M8) are IN scope per the decision log. The cut list — e
+          +xtra levels, refraction, meshes, BVH, fuller soundscape — is O
+          +FF the table unless every acceptance criterion is already tick
+          +ed.
+      748  - New ideas go to README "Future work", not into code.
+      749 +
+      750 +## Workflow
+      751 +- One git commit per milestone; the commit message body is the
+          + worklog summary. Never declare a milestone done without commi
+          +tting.
+      752 +- Verify each milestone in a real browser via the Chrome DevTo
+          +ols MCP tools: console read, ?selftest, screenshots saved to d
+          +ocs/screenshots/. A milestone without a screenshot is not done
+          +.
+      753  ```
+      754
+      755  ---
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      778
+      779  **Performance & observability**
+      780  13. ≥60 FPS at default settings (scale 0.75, 3 bounces) on the
+            dev/recording machine; ≥30 FPS in performance mode under GPU
+           throttling.
+      781 -14. Debug overlay (`` ` ``) reports FPS, frame-ms, sample coun
+          -t, internal resolution, bounce cap, primitive count, beam term
+          -ination reason — and the numbers are sane.
+      781 +14. Debug overlay (`` ` ``) reports GPU adapter name, FPS, fra
+          +me-ms, sample count, internal resolution, bounce cap, primitiv
+          +e count, beam termination reason — the numbers are sane and th
+          +e adapter shows the RTX 3050, not the Intel UHD.
+      782  15. Steady-state runs allocation-flat (no GC sawtooth over 60
+           s).
+      783
+      784  **Engineering**
+
+● Update(PLAN.md)
+  ⎿  Added 8 lines, removed 3 lines
+      781  14. Debug overlay (`` ` ``) reports GPU adapter name, FPS, fra
+           me-ms, sample count, internal resolution, bounce cap, primitiv
+           e count, beam termination reason — the numbers are sane and th
+           e adapter shows the RTX 3050, not the Intel UHD.
+      782  15. Steady-state runs allocation-flat (no GC sawtooth over 60
+           s).
+      783
+      784 +**Presentation**
+      785 +16. Bloom: emissive beam and energized receiver visibly glow (
+          +bleeding over occluding edges, not a flat halo); toggleable in
+          + the overlay; auto-off in performance mode; ≥60 FPS with bloom
+          + on (dev machine).
+      786 +17. Audio: beam hum, detent click, and win chime play at the r
+          +ight moments; `M` mutes with a HUD indicator; no autoplay-poli
+          +cy console warnings.
+      787 +
+      788  **Engineering**
+      785 -16. Full unit suite green: math, reflection, intersections, pa
+          -cking, beam logic, level solvability, FSM.
+      786 -17. Zero runtime dependencies in `package.json`.
+      787 -18. `docs/worklog.md` contains all eight milestone summaries;
+          -`README.md` explains the project, controls, and how to run it.
+      789 +18. Full unit suite green: math, reflection, intersections, pa
+          +cking, beam logic, level solvability, FSM.
+      790 +19. Zero runtime dependencies in `package.json`.
+      791 +20. Git history shows one commit per milestone (≥8 milestone c
+          +ommits) with worklog summaries as message bodies.
+      792 +21. `docs/worklog.md` contains all eight milestone summaries;
+          +`README.md` explains the project, controls, and how to run it;
+          + `docs/screenshots/` holds per-milestone verification captures
+          +.
+      793
+      794  ---
+      795
+
+● Update(PLAN.md)
+  ⎿  Added 1 line, removed 1 line
+      801  >
+      802  > **Goal:** a Vite + TypeScript project where WebGPU initializ
+           es and renders an animated UV gradient to a full-window canvas
+            via a compute pass writing to a texture, blitted to the swap
+           chain by a fullscreen-triangle render pass — proving the entir
+           e compute → storage texture → blit → present pipeline end to e
+           nd. Include the ping-pong accumulation texture scaffolding (tw
+           o rgba16float textures with prebuilt bind groups that swap eac
+           h frame) even though this milestone only writes a gradient int
+           o them.
+      803  >
+      804 -> **Create:** `package.json` (devDeps: vite, typescript, vites
+          -t only — zero runtime deps), `tsconfig.json` (strict), `vite.c
+          -onfig.ts`, `index.html` (canvas + HUD root divs), `src/main.ts
+          -`, `src/engine/GameLoop.ts`, `src/engine/gpu/WebGPUDeviceManag
+          -er.ts`, `src/engine/gpu/ShaderManager.ts`, `src/engine/gpu/Pip
+          -elineManager.ts`, `src/engine/gpu/Renderer.ts`, `src/shaders/r
+          -aytrace.wgsl` (stub: writes a UV gradient animated by a `frame
+          -Index` uniform), `src/shaders/blit.wgsl`, and `docs/worklog.md
+          -`.
+      804 +> **Create:** a git repository (`git init` in the project root
+          +, `.gitignore` covering `node_modules/` and `dist/`), `package
+          +.json` (devDeps: vite, typescript, vitest only — zero runtime
+          +deps), `tsconfig.json` (strict), `vite.config.ts`, `index.html
+          +` (canvas + HUD root divs), `src/main.ts`, `src/engine/GameLoo
+          +p.ts`, `src/engine/gpu/WebGPUDeviceManager.ts`, `src/engine/gp
+          +u/ShaderManager.ts`, `src/engine/gpu/PipelineManager.ts`, `src
+          +/engine/gpu/Renderer.ts`, `src/shaders/raytrace.wgsl` (stub: w
+          +rites a UV gradient animated by a `frameIndex` uniform), `src/
+          +shaders/blit.wgsl`, and `docs/worklog.md`.
+      805  >
+      806  > **Requirements:** `WebGPUDeviceManager` must check `navigato
+          +age; then drive Chrome yourself via the DevTools MCP tools — o
+          +pen the page, confirm the gradient is visible AND animating (p
+          +roves the uniform path), read the console (zero errors, zero w
+          +arnings), resize the window (no crash or distortion), load wit
+          +h `?nogpu` to confirm the detection screen, and save a screens
+          +hot to `docs/screenshots/m1-gradient.png`. Then append a Miles
+          +tone 1 summary to `docs/worklog.md` (what was built, verificat
+          +ion evidence, any deviations from PLAN.md), commit everything
+          +with that summary as the commit message body, and stop. Do not
+          + begin Milestone 2.
+      809
+      810  ---
+      811
+
+● The grilling is complete and PLAN.md is now the finalized, detailed
+  implementation plan — every decision we resolved together is folded into the
+  document, anchored by a new Decision Log section at the top that overrides any  conflicting earlier phrasing.
+
+  What the interview locked in:
+
+  - Verified hardware, not assumed: I checked your machine directly rather than
+  asking — RTX 3050 Laptop GPU + Intel UHD (dual-GPU), 1080p, Chrome 149. The
+  plan now treats the dual-GPU adapter trap as a first-class concern:
+  powerPreference: 'high-performance' plus the adapter name displayed in the
+  debug overlay, so a silent fallback to the Intel chip can't masquerade as a
+  performance regression.
+  - Gameplay: orbit camera, yaw-only 15° mirror detents, one polished level. All
+  three were the plan's assumptions, now confirmed rather than assumed.
+  - Art direction: dark vault with ember beam — and that choice had a real
+  consequence: it promoted bloom from the cut list to a planned Milestone 8
+  feature (quarter-res bright-pass → separable blur → additive composite, ~1–2
+  ms, auto-off in performance mode), because a hot beam in a near-black room
+  reads flat without glow.
+  - Audio: three procedural WebAudio cues (beam hum, detent click, win chime) —
+  zero asset files, M to mute, new AudioCues module.
+  - Workflow: git init in this folder with one commit per milestone (worklog
+  summary as the commit body), local-only deploy-ready builds, and agent-driven
+  verification — I drive Chrome via DevTools MCP at every milestone (console
+  reads, ?selftest, scripted playthrough at M6, screenshots saved to
+  docs/screenshots/), with you only spot-checking the aesthetic gates.
+
+  What changed in the document: the Decision Log (§0); updated rendering
+  pipeline and WGSL architecture for bloom; audio woven into controls, feedback
+  ladder, modules, and folder structure; every milestone now carries an explicit
+  Task order line giving the within-milestone implementation sequence;
+  Milestone 8 rewritten around bloom + audio; risk R1 downgraded to "verified"
+  with the dual-GPU residual; acceptance criteria expanded to 21 items including
+  bloom, audio, and git-history checks; and the Milestone 1 kickoff prompt
+  (§20) now includes repo setup and self-verification via DevTools.
+
+  ★ Insight ─────────────────────────────────────
+  - The highest-value question in the whole interview turned out to be a
+  second-order one: art direction wasn't just aesthetics — choosing the dark
+  palette changed the engineering scope (bloom became necessary). Design
+  decisions and technical scope are rarely separable; grilling exposes those
+  couplings before they surface as mid-build surprises.
+  - Notice what we didn't ask: anything answerable by inspection (your GPU,
+  browser versions, whether this folder is a git repo). An interview should
+  spend the human's attention only on genuine preference decisions — everything
+  else is the agent's homework.
+  ─────────────────────────────────────────────────
+
+  The plan is execution-ready. When you want to start building, the literal
+  kickoff prompt is sitting in §20 of PLAN.md — or just say "start Milestone 1."
+
+✻ Churned for 11m 44s
+
+───────────────────────────────────────────────────────────────────── van_zyl ──> 
+────────────────────────────────────────────────────────────────────────────────  | Fable 5 | mythos_van_zyl | ctx 15% | 5h 100% | 7d 21% |
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+                                                       Now using usage credits
+                                                         Remote Control active
+
+
+reset in 2hour 22 minutes
+11am
+
+pause
+
+The grilling is complete and PLAN.md is now the finalized, detailed
+  implementation plan — every decision we resolved together is folded into the
+  document, anchored by a new Decision Log section at the top that overrides any  conflicting earlier phrasing.
+
+  What the interview locked in:
+
+  - Verified hardware, not assumed: I checked your machine directly rather than
+  asking — RTX 3050 Laptop GPU + Intel UHD (dual-GPU), 1080p, Chrome 149. The
+  plan now treats the dual-GPU adapter trap as a first-class concern:
+  powerPreference: 'high-performance' plus the adapter name displayed in the
+  debug overlay, so a silent fallback to the Intel chip can't masquerade as a
+  performance regression.
+  - Gameplay: orbit camera, yaw-only 15° mirror detents, one polished level. All
+  three were the plan's assumptions, now confirmed rather than assumed.
+  - Art direction: dark vault with ember beam — and that choice had a real
+  consequence: it promoted bloom from the cut list to a planned Milestone 8
+  feature (quarter-res bright-pass → separable blur → additive composite, ~1–2
+  ms, auto-off in performance mode), because a hot beam in a near-black room
+  reads flat without glow.
+  - Audio: three procedural WebAudio cues (beam hum, detent click, win chime) —
+  zero asset files, M to mute, new AudioCues module.
+  - Workflow: git init in this folder with one commit per milestone (worklog
+  summary as the commit body), local-only deploy-ready builds, and agent-driven
+  verification — I drive Chrome via DevTools MCP at every milestone (console
+  reads, ?selftest, scripted playthrough at M6, screenshots saved to
+  docs/screenshots/), with you only spot-checking the aesthetic gates.
+
+  What changed in the document: the Decision Log (§0); updated rendering
+  pipeline and WGSL architecture for bloom; audio woven into controls, feedback
+  ladder, modules, and folder structure; every milestone now carries an explicit
+  Task order line giving the within-milestone implementation sequence;
+  Milestone 8 rewritten around bloom + audio; risk R1 downgraded to "verified"
+  with the dual-GPU residual; acceptance criteria expanded to 21 items including
+  bloom, audio, and git-history checks; and the Milestone 1 kickoff prompt
+  (§20) now includes repo setup and self-verification via DevTools.
+
+  ★ Insight ─────────────────────────────────────
+  - The highest-value question in the whole interview turned out to be a
+  second-order one: art direction wasn't just aesthetics — choosing the dark
+  palette changed the engineering scope (bloom became necessary). Design
+  decisions and technical scope are rarely separable; grilling exposes those
+  couplings before they surface as mid-build surprises.
+  - Notice what we didn't ask: anything answerable by inspection (your GPU,
+  browser versions, whether this folder is a git repo). An interview should
+  spend the human's attention only on genuine preference decisions — everything
+  else is the agent's homework.
+  ─────────────────────────────────────────────────
+
+  The plan is execution-ready. When you want to start building, the literal
+  kickoff prompt is sitting in §20 of PLAN.md — or just say "start Milestone 1."
+
+✻ Churned for 11m 44s
+
+> what is the next step ? do you have enough info for implementation ?          
+● Let me verify the one remaining environmental prerequisite — Node/npm — before
+  answering.
+
+● PowerShell(node --version; npm --version; git --version)
+  ⎿  v22.22.0
+     9.9.4
+     git version 2.54.0.windows.1
+
+● Yes — everything needed for implementation is in place. All three layers are    resolved:
+
+  1. Design decisions — locked via the grilling (Decision Log in PLAN.md §0). No  open questions remain that would change architecture mid-build.
+  2. Technical specification — PLAN.md has the math with formulas, the WGSL
+  pipeline layout, data structures with byte-layout rules, the level format, and
+  a per-milestone task order. It's written so each milestone can be executed
+  without re-deriving the architecture.
+  3. Environment — just verified: Node v22.22.0, npm 9.9.4, git 2.54, Chrome 149
+  with WebGPU on your RTX 3050. Nothing to install.
+
+  The next step is Milestone 1, which is deliberately small and proves the
+  riskiest plumbing first:
+
+  - git init + project scaffold (Vite, TypeScript strict, zero runtime deps)
+  - WebGPU device acquisition with the ?nogpu detection screen
+  - Compute pass → storage texture → blit → canvas, rendering an animated UV
+  gradient
+  - Self-verification in Chrome (console clean, screenshot saved), worklog
+  entry, first commit
+
+  Its done-gate matters more than its visuals: once a compute shader writes a
+  gradient that reaches the screen, every later milestone (ray tracer,
+  accumulation, bloom) reuses that exact pipeline path — so plumbing bugs
+  surface now, against the simplest possible shader, instead of inside the ray
+  tracer where they'd be ambiguous.
+
+  The only unknowns left are the kind that should be discovered during
+  implementation (WGSL compiler quirks, exact FPS numbers, material tuning
+  values) — the plan has explicit handling for each (parity harness, perf knobs,
+  M8 art pass).
+
+  Say "start Milestone 1" and I'll begin.
+
+✻ Crunched for 33s
+
+───────────────────────────────────────────────────────────────────── van_zyl ──> 
+────────────────────────────────────────────────────────────────────────────────  | Fable 5 | mythos_van_zyl | ctx 16% | 5h 5% | 7d 22% |
+  ⏵⏵ bypass permissions on (shift+tab to cycle) · ← for agents
+                                                         Remote Control active
+
+
+
+
+continue ...
+
+
