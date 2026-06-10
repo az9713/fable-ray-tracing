@@ -2,6 +2,7 @@ import type { ShaderManager } from './ShaderManager';
 import { ACCUM_FORMAT } from '../../math/constants';
 import { wgslConstants } from './wgslConstants';
 import intersectSrc from '../../shaders/intersect.wgsl?raw';
+import shadingSrc from '../../shaders/shading.wgsl?raw';
 import raytraceSrc from '../../shaders/raytrace.wgsl?raw';
 import blitSrc from '../../shaders/blit.wgsl?raw';
 
@@ -38,11 +39,9 @@ export class PipelineManager {
     const sceneBGL = device.createBindGroupLayout({
       label: 'scene-bgl',
       entries: [
-        {
-          binding: 0,
-          visibility: GPUShaderStage.COMPUTE,
-          buffer: { type: 'read-only-storage' },
-        },
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+        { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+        { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
       ],
     });
 
@@ -63,14 +62,15 @@ export class PipelineManager {
       entries: [
         { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
       ],
     });
 
     // WGSL has no #include: constants (generated from TS) + intersect +
-    // raytrace are concatenated in declared order (PLAN.md §9).
+    // shading + raytrace are concatenated in declared order (PLAN.md §9).
     const raytraceModule = await shaders.createModule(
       'raytrace(composed)',
-      shaders.compose(wgslConstants(), intersectSrc, raytraceSrc),
+      shaders.compose(wgslConstants(), intersectSrc, shadingSrc, raytraceSrc),
     );
     const compute = device.createComputePipeline({
       label: 'raytrace-pipeline',

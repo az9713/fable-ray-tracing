@@ -5,7 +5,12 @@ import type { Camera } from '../scene/Camera';
 import type { Scene } from '../scene/Scene';
 import {
   ACCUM_FORMAT,
+  FLAG_DEBUG_NORMALS,
   FRAME_UNIFORMS_BYTES,
+  LIGHT_STRIDE_BYTES,
+  MAT_STRIDE_BYTES,
+  MAX_LIGHTS,
+  MAX_MATERIALS,
   MAX_PRIMITIVES,
   PRIM_STRIDE_BYTES,
   RENDER_SCALE_DEFAULT,
@@ -35,6 +40,10 @@ export class Renderer {
   private readonly sampler: GPUSampler;
   private readonly frameBindGroup: GPUBindGroup;
   private readonly primBuffer: GPUBuffer;
+  private readonly materialBuffer: GPUBuffer;
+  private readonly lightBuffer: GPUBuffer;
+  private readonly blitUniformBuffer: GPUBuffer;
+  private readonly blitScratch = new Float32Array(4);
   private readonly sceneBindGroup: GPUBindGroup;
   private readonly packer = new ScenePacker();
 
@@ -51,6 +60,11 @@ export class Renderer {
   private uploadedSceneVersion = -1;
 
   readonly renderScale = RENDER_SCALE_DEFAULT;
+
+  /** Tonemap exposure (linear multiplier ahead of Reinhard). */
+  exposure = 1.0;
+  /** Debug view: render world-space normals instead of shading (R2). */
+  debugNormals = false;
 
   constructor(
     private readonly dm: WebGPUDeviceManager,
@@ -79,10 +93,29 @@ export class Renderer {
       size: MAX_PRIMITIVES * PRIM_STRIDE_BYTES,
       usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
     });
+    this.materialBuffer = this.device.createBuffer({
+      label: 'scene-materials',
+      size: MAX_MATERIALS * MAT_STRIDE_BYTES,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.lightBuffer = this.device.createBuffer({
+      label: 'scene-lights',
+      size: MAX_LIGHTS * LIGHT_STRIDE_BYTES,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.blitUniformBuffer = this.device.createBuffer({
+      label: 'blit-uniforms',
+      size: 16,
+      usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+    });
     this.sceneBindGroup = this.device.createBindGroup({
       label: 'scene-bg',
       layout: pipelines.sceneBGL,
-      entries: [{ binding: 0, resource: { buffer: this.primBuffer } }],
+      entries: [
+        { binding: 0, resource: { buffer: this.primBuffer } },
+        { binding: 1, resource: { buffer: this.materialBuffer } },
+        { binding: 2, resource: { buffer: this.lightBuffer } },
+      ],
     });
   }
 
@@ -149,6 +182,7 @@ export class Renderer {
         entries: [
           { binding: 0, resource: viewB },
           { binding: 1, resource: this.sampler },
+          { binding: 2, resource: { buffer: this.blitUniformBuffer } },
         ],
       }),
       this.device.createBindGroup({
@@ -157,6 +191,7 @@ export class Renderer {
         entries: [
           { binding: 0, resource: viewA },
           { binding: 1, resource: this.sampler },
+          { binding: 2, resource: { buffer: this.blitUniformBuffer } },
         ],
       }),
     ];
@@ -167,11 +202,19 @@ export class Renderer {
   renderFrame(camera: Camera, scene: Scene): void {
     if (!this.accumBindGroups || !this.blitBindGroups) return;
 
-    // Upload scene geometry only when it changed (PLAN.md §10 dirty model).
+    // Upload scene data only when it changed (PLAN.md §10 dirty model).
     if (scene.version !== this.uploadedSceneVersion) {
-      this.packer.pack(scene.primitives);
-      if (this.packer.usedBytes > 0) {
-        this.device.queue.writeBuffer(this.primBuffer, 0, this.packer.buffer, 0, this.packer.usedBytes);
+      this.packer.packPrimitives(scene.objects);
+      this.packer.packMaterials(scene.materials);
+      this.packer.packLights(scene.lights);
+      if (this.packer.usedPrimBytes > 0) {
+        this.device.queue.writeBuffer(this.primBuffer, 0, this.packer.primBuffer, 0, this.packer.usedPrimBytes);
+      }
+      if (this.packer.usedMaterialBytes > 0) {
+        this.device.queue.writeBuffer(this.materialBuffer, 0, this.packer.materialBuffer, 0, this.packer.usedMaterialBytes);
+      }
+      if (this.packer.usedLightBytes > 0) {
+        this.device.queue.writeBuffer(this.lightBuffer, 0, this.packer.lightBuffer, 0, this.packer.usedLightBytes);
       }
       this.uploadedSceneVersion = scene.version;
     }
@@ -198,10 +241,13 @@ export class Renderer {
     u32[18] = this.frameIndex;
     u32[19] = 0; // sampleCount — accumulation arrives at M4
     u32[20] = 0; // maxBounces — bounces arrive at M4
-    u32[21] = this.packer.count;
-    u32[22] = 0; // lightCount — lights arrive at M3
-    u32[23] = 0; // flags
+    u32[21] = this.packer.primCount;
+    u32[22] = this.packer.lightCount;
+    u32[23] = this.debugNormals ? FLAG_DEBUG_NORMALS : 0;
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformScratch);
+
+    this.blitScratch[0] = this.exposure;
+    this.device.queue.writeBuffer(this.blitUniformBuffer, 0, this.blitScratch);
 
     const encoder = this.device.createCommandEncoder({ label: 'frame-encoder' });
 

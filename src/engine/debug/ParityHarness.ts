@@ -44,14 +44,14 @@ export async function runParityHarness(device: GPUDevice): Promise<ParityReport>
 
   // Pack each case's primitive through the production packer path.
   const packer = new ScenePacker();
-  packer.pack(cases.map((c) => primFromDef(c.prim)));
+  packer.packPrimitives(cases.map((c) => ({ prim: primFromDef(c.prim), materialIdx: 0 })));
 
   const primBuffer = device.createBuffer({
     label: 'parity-prims',
     size: MAX_PRIMITIVES * PRIM_STRIDE_BYTES,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
   });
-  device.queue.writeBuffer(primBuffer, 0, packer.buffer);
+  device.queue.writeBuffer(primBuffer, 0, packer.primBuffer);
 
   // Cases: ro vec4f + rd vec4f = 32 bytes each.
   const caseData = new Float32Array(cases.length * 8);

@@ -43,5 +43,18 @@ export type PrimKindName = keyof typeof PRIM_KIND;
 export const PRIM_STRIDE_FLOATS = 16;
 export const PRIM_STRIDE_BYTES = PRIM_STRIDE_FLOATS * 4;
 
+/** Material table cap and GPU stride (3 × vec4f, PLAN.md §10). */
+export const MAX_MATERIALS = 16;
+export const MAT_STRIDE_FLOATS = 12;
+export const MAT_STRIDE_BYTES = MAT_STRIDE_FLOATS * 4;
+
+/** Light cap and GPU stride (3 × vec4f, PLAN.md §9). */
+export const MAX_LIGHTS = 8;
+export const LIGHT_STRIDE_FLOATS = 12;
+export const LIGHT_STRIDE_BYTES = LIGHT_STRIDE_FLOATS * 4;
+
+/** FrameUniforms flag bits. */
+export const FLAG_DEBUG_NORMALS = 1;
+
 /** FrameUniforms size in bytes (PLAN.md §9): 4 × vec4 camera + 2 × 16 B. */
 export const FRAME_UNIFORMS_BYTES = 96;

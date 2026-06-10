@@ -1,7 +1,7 @@
-// Milestone 2: primary rays + nearest-hit + normal visualization.
-// color = N * 0.5 + 0.5 on hit, dark vertical gradient on miss.
-// Camera ray generation mirrors Camera.rayThrough() in TypeScript (R6).
-// Bounces, materials, and lighting arrive in M3/M4.
+// Milestone 3: primary rays + nearest-hit + Lambert/shadow/emissive shading
+// (shading.wgsl). flags bit 0 switches to the normal-visualization debug view
+// (risk R2 mitigation). Camera ray generation mirrors Camera.rayThrough()
+// in TypeScript (R6). Mirror bounces arrive in M4.
 
 struct FrameUniforms {
   cam_pos: vec3f,
@@ -55,7 +55,11 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
   let hit = nearest_hit(ro, rd, EPS, T_MAX, frame.prim_count);
   var color = background(rd);
   if (hit.hit) {
-    color = hit.normal * 0.5 + vec3f(0.5);
+    if ((frame.flags & 1u) != 0u) {
+      color = hit.normal * 0.5 + vec3f(0.5); // debug: normal view
+    } else {
+      color = shade_hit(ro, rd, hit, frame.prim_count, frame.light_count);
+    }
   }
 
   textureStore(accum_next, vec2i(gid.xy), vec4f(color, 1.0));

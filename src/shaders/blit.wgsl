@@ -1,7 +1,7 @@
 // Fullscreen-triangle blit: samples the most recently written accumulation
-// texture and presents it. No vertex buffer — positions derive from
-// vertex_index. Tonemap/exposure arrive in Milestone 3; bloom composite in
-// Milestone 8.
+// texture (linear HDR), applies exposure + Reinhard tonemap + gamma 2.2, and
+// presents. No vertex buffer — positions derive from vertex_index. Bloom
+// composite arrives in Milestone 8.
 
 struct VsOut {
   @builtin(position) pos: vec4f,
@@ -19,11 +19,21 @@ fn vs(@builtin(vertex_index) vi: u32) -> VsOut {
   return o;
 }
 
+struct BlitUniforms {
+  exposure: f32,
+  _pad0: f32,
+  _pad1: f32,
+  _pad2: f32,
+}
+
 @group(0) @binding(0) var src_tex: texture_2d<f32>;
 @group(0) @binding(1) var src_samp: sampler;
+@group(0) @binding(2) var<uniform> blit_u: BlitUniforms;
 
 @fragment
 fn fs(v: VsOut) -> @location(0) vec4f {
-  let color = textureSample(src_tex, src_samp, v.uv).rgb;
-  return vec4f(color, 1.0);
+  let hdr = textureSample(src_tex, src_samp, v.uv).rgb * blit_u.exposure;
+  let mapped = hdr / (vec3f(1.0) + hdr); // Reinhard
+  let srgb = pow(mapped, vec3f(1.0 / 2.2));
+  return vec4f(srgb, 1.0);
 }

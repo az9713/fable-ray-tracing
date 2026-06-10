@@ -77,3 +77,35 @@ against shared vectors; M2 dev scene (plane, 2 spheres, yawed box, quad).
 per-pixel ray tracing, 5 primitives, 0 bounces. Comfortable headroom for M3/M4.
 
 **Open issues:** none blocking Milestone 3.
+
+---
+
+## Milestone 3 — Materials and lighting render correctly (2026-06-10)
+
+**Built:** material system (`MaterialDef` in level format, `DEFAULT_MATERIAL` fallback,
+LevelLoader id→index resolution with duplicate/unknown-ref errors); light system
+(`LightDef` directional/point, `LightRuntime`, premultiplied color×intensity, falloff
+1/(1+k·d²)); `ScenePacker` extended with material (48 B) and light (48 B) layouts, all
+offsets locked by tests; scene bind group grew to 3 storage buffers; `shading.wgsl` —
+two-tone ambient, Lambert diffuse, one shadow ray per light via early-exit `any_hit`
+(shadow range capped at the light distance), small Blinn-Phong highlight for dielectrics,
+emissive add, radiance clamp at 64; Reinhard tonemap + exposure + gamma 2.2 in
+`blit.wgsl` (accumulation stays linear HDR); debug-normals view via flags bit 0 (R2);
+dev scene got 5 materials (incl. emissive 'ember' sphere) + point/directional lights.
+
+**Verified:**
+- `npm test`: 55/55 green (packer material/light layout locks, loader resolution suite).
+- **Shadow sanity (plan check):** moved the point light directly above the box via the
+  live scene handle — long shadows collapsed beneath the box, vertical faces went dark,
+  floor hot-spot recentred (docs/screenshots/m3-shadow-sanity.png). Physically consistent.
+- Lit scene: materials clearly differ, emissive sphere reads hot, hard shadows correct
+  (docs/screenshots/m3-lit-scene.png). First pass was overexposed → tuned point intensity
+  10→4.5, falloffK 0.04→0.06, ember strength 5→2.5 (Reinhard desaturation lesson).
+- `?parity` PARITY PASS (17/17), `?selftest` SELFTEST PASS, console zero errors/warnings.
+- Debug-normals flag renders the normal view (docs/screenshots/m3-debug-normals.png);
+  note: tonemap also applies to debug views — acceptable, revisit only if it hinders use.
+
+**Performance:** 111 FPS at 1442×686 internal on the Intel UHD — full Lambert + shadow
+rays for 2 lights × 5 primitives. No regression vs M2 (105 FPS), still 0 bounces.
+
+**Open issues:** none blocking Milestone 4.

@@ -1,0 +1,1025 @@
+restart milestone 2
+
+● Milestone 1 is complete, verified, and committed (bb5ae1f). MirrorForge now     has a working WebGPU foundation: a compute shader writes an animated UV
+  gradient into ping-pong rgba16float textures, a fullscreen-triangle blit
+  presents it, and the whole path runs at the plan's 0.75 render scale with       resize-safe target recreation.
+
+  Every done-criterion passed, with evidence:
+  - Gradient on screen and animating — frame counter advanced 1805 → 1862 in 400
+  ms; screenshot at docs/screenshots/m1-gradient.png
+  - Console: zero errors, zero warnings (after fixing a favicon 404 and removing
+  powerPreference)
+  - ?selftest prints SELFTEST PASS, including a real GPU readback proving the
+  center pixel is non-black
+  - ?nogpu shows the styled detection screen (docs/screenshots/m1-nogpu.png)
+  - Resize to 800×600 recreated render targets cleanly and kept rendering
+  - Worklog entry written; acceptance item 2 ticked
+
+  Two findings worth knowing about:
+  1. The dual-GPU risk fired immediately: Chrome ran on the Intel UHD, not your
+  RTX 3050. And it turns out powerPreference: 'high-performance' is ignored by
+  Chrome on Windows (it just logs a warning — crbug.com/369219127), so the fix
+  is outside the code: Windows Settings → Display → Graphics → add Chrome → High
+  performance before any recording session. The adapter name is logged at boot
+  and will be on the M7 overlay. PLAN.md was updated in all four places that
+  referenced powerPreference.
+  2. The root commit swept in some pre-existing files from this folder
+  (README.txt, cc1_optics.txt, cc2_optics.txt, transcript.txt) alongside the
+  project — I left them untouched since they're yours; say the word if you'd
+  like them gitignored instead.
+
+  ★ Insight ─────────────────────────────────────
+  - The ping-pong bind groups (two prebuilt pairs that swap by frame parity)
+  look like overkill for a gradient — but they exist now so Milestone 4's
+  accumulation needs zero plumbing changes, only shader logic. Building the
+  skeleton at full final shape against the simplest shader is what made today's
+  plumbing bugs (favicon, powerPreference) trivially attributable.
+  - The selftest's GPU readback matters more than it looks: copyTextureToBuffer
+  → mapAsync is the only way to prove a compute shader actually wrote something,
+  because a black canvas and a working canvas produce identical console output.
+  That 25-line check is the difference between "it compiled" and "it ran."
+  ─────────────────────────────────────────────────
+
+  → mapAsync is the only way to prove a compute shader actually wrote something,
+  because a black canvas and a working canvas produce identical console output.
+  That 25-line check is the difference between "it compiled" and "it ran."
+  ─────────────────────────────────────────────────
+
+  The dev server is still running at localhost:5173 if you want to see it live.
+  Next up is Milestone 2 — the real ray tracer skeleton: math library with unit
+  tests, CPU+WGSL intersection functions, orbit camera, and the first 3D          geometry on screen. Say "start Milestone 2" when ready.
+
+✻ Worked for 14m 48s · 1 shell still running
+
+※ recap: Building MirrorForge, a WebGPU ray-traced mirror-puzzle game demo.
+  Milestone 1 (WebGPU init, animated gradient, verification, commit) is complete
+  and verified. Next action: say "start Milestone 2" to build the math library,
+  camera, and first 3D geometry. (disable recaps in /config)
+
+> start Milestone 2
+
+● Starting Milestone 2 — the real ray tracer skeleton. Task order from the plan:
+  math library + tests → intersection library + shared test vectors → orbit
+  camera → scene + packer with locked GPU layouts → WGSL intersection +
+  normal-shaded render → input → ?parity harness → browser verification →
+  worklog + commit.
+
+  First, the math layer — Vec3, Mat4, Ray, and the constants that both TS and
+  WGSL will share:
+
+● Write(src\math\Vec3.ts)
+  ⎿  Wrote 93 lines to src\math\Vec3.ts
+       2  * Minimal immutable-style 3D vector. Methods return new instanc
+         es; the only
+       3  * mutators are set/copyFrom for scratch reuse in hot paths.
+       4  */
+       5 export class Vec3 {
+       6   constructor(
+       7     public x = 0,
+       8     public y = 0,
+       9     public z = 0,
+      10   ) {}
+     … +87 lines (ctrl+o to expand)
+
+● Write(src\math\Mat4.ts)
+  ⎿  Wrote 187 lines to src\math\Mat4.ts
+      2 import { Vec3 } from './Vec3';
+      3 /**
+      4  * 4x4 matrix, column-major (WebGPU/OpenGL convention): element (
+        row r, col c)
+      5  * lives at m[c * 4 + r]. Right-handed spaces, camera looks down
+        -Z,
+      6  * clip-space depth in [0, 1] (WebGPU convention, PLAN.md §6.1).
+      7  */
+      8 export class Mat4 {
+      9   readonly m: Float32Array;
+     … +183 lines (ctrl+o to expand)
+
+● Write(src\math\Ray.ts)
+  ⎿  Wrote 13 lines to src\math\Ray.ts
+       2 import { Vec3 } from './Vec3';
+       3 /** A ray P(t) = O + tD. Direction is expected to be normalized.
+          */
+       4 export class Ray {
+       5   constructor(
+       6     public origin: Vec3,
+       7     public dir: Vec3,
+       8   ) {}
+       9
+      10   at(t: number): Vec3 {
+     … +3 lines (ctrl+o to expand)
+
+● Write(src\math\constants.ts)
+  ⎿  Added 32 lines, removed 1 line
+      1  /**
+      2   * Single source of truth for engine tuning constants (CLAUDE.md
+          rule).
+      3 - * WGSL-side values must be injected/derived from these — never
+        -re-typed as literals.
+      3 + * WGSL-side values are injected from these via wgslConstants()
+        +— never
+      4 + * re-typed as literals in shader code.
+      5   */
+      6
+      7  /** Internal render resolution as a fraction of canvas resolutio
+         n (PLAN.md §6.8). */
+     ...
+      15
+      16  /** Compute workgroup edge size; raytrace.wgsl uses @workgroup_
+          size(8, 8). */
+      17  export const WORKGROUP_SIZE = 8;
+      18 +
+      19 +/**
+      20 + * Ray epsilon (PLAN.md §6.3): minimum hit distance, and the of
+         +fset applied
+      21 + * along the normal when spawning bounce rays, preventing self-
+         +intersection.
+      22 + * MUST be identical in TS and WGSL — R6 mitigation.
+      23 + */
+      24 +export const EPS = 1e-3;
+      25 +
+      26 +/** Default maximum ray distance (PLAN.md §6.3). */
+      27 +export const T_MAX = 100;
+      28 +
+      29 +/** Hard primitive ceiling — fixed-size GPU buffer (PLAN.md §6.
+         +8). */
+      30 +export const MAX_PRIMITIVES = 64;
+      31 +
+      32 +/** Primitive kind tags, shared by ScenePacker (TS) and interse
+         +ct.wgsl (GPU). */
+      33 +export const PRIM_KIND = {
+      34 +  plane: 0,
+      35 +  quad: 1,
+      36 +  sphere: 2,
+      37 +  box: 3,
+      38 +  capsule: 4,
+      39 +} as const;
+      40 +export type PrimKindName = keyof typeof PRIM_KIND;
+         +× vec4f. */
+      43 +export const PRIM_STRIDE_FLOATS = 16;
+      44 +export const PRIM_STRIDE_BYTES = PRIM_STRIDE_FLOATS * 4;
+      45 +
+      46 +/** FrameUniforms size in bytes (PLAN.md §9): 4 × vec4 camera +
+         + 2 × 16 B. */
+      47 +export const FRAME_UNIFORMS_BYTES = 96;
+
+● Now the intersection library — the math that both the GPU renderer and the
+  future beam simulator depend on:
+
+● Write(src\math\intersect.ts)
+  ⎿  Wrote 187 lines to src\math\intersect.ts
+       2 import { Vec3 } from './Vec3';
+       3
+       4 /**
+       6  * Ray/primitive intersection library (PLAN.md §6.3).
+       7  * This file is the SPECIFICATION for shaders/intersect.wgsl: ev
+         ery function
+         st pass themirrored there one-to-one and both implementations mu
+       9  * shared test vectors in tests/vectors/intersections.json (R6 m
+         itigation).
+      10  *
+     … +200 lines (ctrl+o to expand)
+
+● Write(src\math\reflect.ts)
+  ⎿  Wrote 10 lines to src\math\reflect.ts
+       2 import { Vec3 } from './Vec3';
+       3 /**
+       4  * Law of reflection (PLAN.md §6.4): R = D - 2 * dot(D, N) * N.
+       5  * D is the incoming (normalized) direction, N the unit surface
+         normal.
+       6  * R is automatically unit-length when D and N are.
+       7  */
+       8 export function reflect(d: Vec3, n: Vec3): Vec3 {
+       9   return d.addScaled(n, -2 * d.dot(n));
+      10 }
+     … +1 line (ctrl+o to expand)
+
+● Now the shared test vectors — 17 hand-computed cases that both the TS suite
+  and the GPU parity harness must pass:
+
+● Write(tests\vectors\intersections.json)
+  ⎿  Wrote 107 lines to tests\vectors\intersections.json
+       2   "description": "Shared TS/WGSL intersection test vectors (PLAN
+         .md §14, R6 mitigation). All expected values are hand-computed a
+         geometric normals flipped toward the ray. Tolerance: 1e-4.",are
+       3   "cases": [
+       4     {
+       6       "prim": { "kind": "plane", "normal": [0, 1, 0], "d": 0 },
+       7       "ray": { "origin": [0, 5, 0], "dir": [0, -1, 0] },
+         al": [0, 1, 0] }{ "hit": true, "t": 5, "point": [0, 0, 0], "norm
+       9     },
+      10     {
+     … +126 lines (ctrl+o to expand)
+
+● Write(src\engine\scene\LevelTypes.ts)
+  ⎿  Wrote 34 lines to src\engine\scene\LevelTypes.ts
+       2  * Level definition types (PLAN.md §11, minimal M2 subset).
+       3  * Levels are TypeScript modules exporting a LevelDef; tuples ke
+         ep defs
+       4  * JSON-compatible (the shared test vectors reuse PrimitiveDef s
+         hapes).
+       6  */
+       7 export type Vec3Tuple = [number, number, number];
+       8
+       9 export type PrimitiveDef =
+      10   | { kind: 'plane'; normal: Vec3Tuple; d: number }
+     … +27 lines (ctrl+o to expand)
+  ⎿  Wrote 53 lines to src\engine\scene\Geometry.ts
+      2 import { Vec3 } from '../../math/Vec3';/../math/intersect';
+      3 import type { PrimitiveDef } from './LevelTypes';
+      4
+      5 /**
+      6  * Converts level-format primitive definitions into the runtime f
+        orms the
+      7  * intersection library and ScenePacker consume (precomputed quad
+         edge axes,
+      8  * box yaw rotation).
+      9  */
+     … +48 lines (ctrl+o to expand)
+
+● Now the camera, scene, loader, and the GPU packer with its locked byte layout:
+
+● Write(src\engine\scene\Camera.ts)
+  ⎿  Wrote 96 lines to src\engine\scene\Camera.ts
+       1 import { Mat4 } from '../../math/Mat4';
+       2 import { Ray } from '../../math/Ray';
+       3 import { Vec3 } from '../../math/Vec3';
+       4
+       5 const DEG_TO_RAD = Math.PI / 180;
+       6 const PITCH_LIMIT_DEG = 85;
+       7 const DISTANCE_MIN = 2;
+       8 const DISTANCE_MAX = 40;
+       9
+      10 export interface CameraBasis {
+     … +97 lines (ctrl+o to expand)
+
+● Write(src\engine\scene\Scene.ts)
+  ⎿  Wrote 22 lines to src\engine\scene\Scene.ts
+       2 import type { Prim } from '../../math/intersect';
+       3 /**
+          registries,urce of truth for scene geometry (PLAN.md §8): typed
+       5  * no scene graph. The renderer's ScenePacker and (from M5) the
+         BeamSimulator
+         tive list.ad from here; neither owns copies. M2 scope: one primi
+       7  */
+       9   /** Bumped on every mutation; the renderer re-uploads when it
+         changes. */
+      10   version = 1;
+     … +16 lines (ctrl+o to expand)
+
+● Write(src\engine\scene\LevelLoader.ts)
+  ⎿  Wrote 87 lines to src\engine\scene\LevelLoader.ts
+       2 import { Vec3 } from '../../math/Vec3';ath/constants';
+       3 import { Camera } from './Camera';
+       4 import { primFromDef } from './Geometry';
+       5 import type { LevelDef, PrimitiveDef, Vec3Tuple } from './LevelT
+         ypes';
+       7 import { Scene } from './Scene';
+       8 /**
+       9  * Validates a LevelDef and instantiates the Scene + Camera (PLA
+         N.md §11).
+      10  * Errors fail loudly at load time with a named field.
+     … +87 lines (ctrl+o to expand)
+
+● Write(src\engine\gpu\ScenePacker.ts)
+
+● Write(src\engine\gpu\wgslConstants.ts)
+  ⎿  Wrote 15 lines to src\engine\gpu\wgslConstants.ts
+       2 import { EPS, T_MAX } from '../../math/constants';
+       3 /**
+       4  * Generates the WGSL constants preamble from the TypeScript con
+       5  * keeping one source of truth across CPU and GPU (CLAUDE.md rul
+         e, R6).
+       6  * ShaderManager.compose() places this chunk first.
+       8 export function wgslConstants(): string {
+       9   return [
+      10     '// Generated from src/math/constants.ts — do not edit by ha
+         nd.',
+     … +8 lines (ctrl+o to expand)
+
+● Write(src\shaders\intersect.wgsl)
+  ⎿  Wrote 199 lines to src\shaders\intersect.wgsl
+       2 // src/math/intersect.ts. Both implementations are validated aga
+         inst
+         4, risk R6).tors/intersections.json (?parity harness, PLAN.md §1
+       4 //
+         < t <= t_max;s: normalized ray directions; hits valid iff t_min
+       6 // normals are geometric normals flipped to face the incoming ra
+       7 //
+       8 // Primitive layout is owned by src/engine/gpu/ScenePacker.ts:
+      10 //   kind 1 quad:   p0 = [cx, cy, cz, 0], p1 = [e1, halfW], p2 =
+          [e2, halfH]
+     … +204 lines (ctrl+o to expand)
+
+● Write(src\shaders\raytrace.wgsl)
+  ⎿  Added 40 lines, removed 10 lines
+       1 -// Milestone 1 stub: animated UV gradient.
+       2 -// Proves the full compute -> storage texture -> blit -> presen
+         -t path, the
+       3 -// uniform upload path, and the ping-pong accumulation bindings
+         - that the real
+       4 -// ray tracer (Milestone 2+) will reuse unchanged.
+       1 +// Milestone 2: primary rays + nearest-hit + normal visualizati
+         +on.
+       2 +// color = N * 0.5 + 0.5 on hit, dark vertical gradient on miss
+         +.
+       3 +// Camera ray generation mirrors Camera.rayThrough() in TypeScr
+         +ipt (R6).
+       4 +// Bounces, materials, and lighting arrive in M3/M4.
+       5
+       6  struct FrameUniforms {
+       7 +  cam_pos: vec3f,
+       8 +  _p0: f32,
+       9 +  cam_fwd: vec3f,
+      10 +  tan_half_fov: f32,
+      11 +  cam_right: vec3f,
+      12 +  aspect: f32,
+      13 +  cam_up: vec3f,
+      14 +  _p1: f32,
+      15    resolution: vec2f,
+      16    frame_index: u32,
+      17    sample_count: u32,
+      18 +  max_bounces: u32,
+      19 +  prim_count: u32,
+      20 +  light_count: u32,
+      21 +  flags: u32,
+      22  }
+      23
+      24  @group(0) @binding(0) var<uniform> frame: FrameUniforms;
+      13 -// group(1) is the scene bind group (empty placeholder until Mi
+         -lestone 2).
+      25  @group(2) @binding(0) var accum_prev: texture_2d<f32>;
+      26  @group(2) @binding(1) var accum_next: texture_storage_2d<rgba16
+          float, write>;
+      27
+      28 +// Mirror of Camera.rayThrough(): pixel center -> NDC -> camera
+         +-basis ray.
+      29 +fn camera_ray(pixel: vec2f, dims: vec2f) -> vec3f {
+      30 +  let ndc_x = (pixel.x / dims.x) * 2.0 - 1.0;
+      31 +  let ndc_y = 1.0 - (pixel.y / dims.y) * 2.0;
+      32 +  return normalize(
+      33 +    frame.cam_fwd
+      34 +      + frame.cam_right * (ndc_x * frame.tan_half_fov * frame.a
+         +spect)
+      35 +      + frame.cam_up * (ndc_y * frame.tan_half_fov),
+      36 +  );
+      37 +}
+      38 +
+      39 +fn background(rd: vec3f) -> vec3f {
+      40 +  let k = rd.y * 0.5 + 0.5;
+      41 +  return mix(vec3f(0.015, 0.016, 0.022), vec3f(0.07, 0.08, 0.11
+         +), k);
+      42 +}
+      43 +
+      44  @compute @workgroup_size(8, 8)
+      45  fn main(@builtin(global_invocation_id) gid: vec3u) {
+      46    let dims = textureDimensions(accum_next);
+     ...
+      48      return;
+      49    }
+      50
+      24 -  let uv = (vec2f(gid.xy) + vec2f(0.5)) / vec2f(dims);
+      25 -  let t = f32(frame.frame_index) * 0.02;
+      51 +  let pixel = vec2f(gid.xy) + vec2f(0.5);
+      52 +  let rd = camera_ray(pixel, vec2f(dims));
+      53 +  let ro = frame.cam_pos;
+      54
+      27 -  // Exercise the ping-pong read binding; contributes nothing v
+         -isually in M1.
+      28 -  let prev = textureLoad(accum_prev, vec2i(gid.xy), 0).rgb * 0.
+         -0;
+      55 +  let hit = nearest_hit(ro, rd, EPS, T_MAX, frame.prim_count);
+      56 +  var color = background(rd);
+      57 +  if (hit.hit) {
+      58 +    color = hit.normal * 0.5 + vec3f(0.5);
+      59 +  }
+      60
+      30 -  let color = vec3f(uv.x, uv.y, 0.5 + 0.5 * sin(t)) + prev;
+      61    textureStore(accum_next, vec2i(gid.xy), vec4f(color, 1.0));
+      62  }
+
+● Write(src\shaders\parity.wgsl)
+  ⎿  Wrote 42 lines to src\shaders\parity.wgsl
+      2 // Composed AFTER intersect.wgsl; runs the PRODUCTION hit_primiti
+        ve() against
+      3 // the shared test vectors. Case i tests primitive i in the prims
+         buffer.
+      4 // Result encoding: t < 0 means miss.
+      5
+      6 struct ParityCase {
+      7   ro: vec4f,
+      8   rd: vec4f,
+      9 }
+     … +36 lines (ctrl+o to expand)
+
+● Now input, the dev scene, and the parity harness:
+
+● Write(src\engine\input\InputManager.ts)
+
+● Write(src\game\levels\devScene.ts)
+  ⎿  Wrote 18 lines to src\game\levels\devScene.ts
+       2 import type { LevelDef } from '../../engine/scene/LevelTypes';
+       3 /**
+       4  * Milestone 2 development scene: one of every primitive kind, u
+       5  * camera rays, nearest-hit selection, and normals from every or
+         bit angle.
+       6  * Replaced by Chamber 01 in Milestone 6.
+       8 export const devScene: LevelDef = {
+       9   name: 'M2 Dev Scene',
+      10   camera: { target: [0, 1, 0], distance: 8, yawDeg: 35, pitchDeg
+         : 18, fovYDeg: 60 },
+     … +13 lines (ctrl+o to expand)
+
+● Write(src\engine\debug\ParityHarness.ts)
+  ⎿  Wrote 170 lines to src\engine\debug\ParityHarness.ts
+        stants'; MAX_PRIMITIVES, PRIM_STRIDE_BYTES } from '../../math/con
+      2 import { primFromDef } from '../scene/Geometry';
+      3 import type { PrimitiveDef } from '../scene/LevelTypes';
+      4 import { ScenePacker } from '../gpu/ScenePacker';
+      5 import { ShaderManager } from '../gpu/ShaderManager';
+      6 import { wgslConstants } from '../gpu/wgslConstants';
+      7 import intersectSrc from '../../shaders/intersect.wgsl?raw';
+      8 import paritySrc from '../../shaders/parity.wgsl?raw';
+      9 import vectorsJson from '../../../tests/vectors/intersections.jso
+        n';
+     … +182 lines (ctrl+o to expand)
+
+● Now wiring it together — PipelineManager and Renderer updates, plus basis
+  memoization in Camera and resolveJsonModule:
+
+● Update(src\engine\gpu\PipelineManager.ts)
+  ⎿  Added 2 lines
+      1  import type { ShaderManager } from './ShaderManager';
+      2  import { ACCUM_FORMAT } from '../../math/constants';
+      3 +import { wgslConstants } from './wgslConstants';
+      4 +import intersectSrc from '../../shaders/intersect.wgsl?raw';
+      5  import raytraceSrc from '../../shaders/raytrace.wgsl?raw';
+      6  import blitSrc from '../../shaders/blit.wgsl?raw';
+      7
+
+● Update(src\engine\gpu\PipelineManager.ts)
+  ⎿  Added 8 lines, removed 4 lines
+      35        ],
+      36      });
+      37
+      38 -    // Scene data arrives in Milestone 2; the empty layout keep
+         -s group indices
+      39 -    // aligned with the final architecture from day one.
+      38      const sceneBGL = device.createBindGroupLayout({
+      41 -      label: 'scene-bgl-placeholder',
+      42 -      entries: [],
+      39 +      label: 'scene-bgl',
+      40 +      entries: [
+      41 +        {
+      42 +          binding: 0,
+      43 +          visibility: GPUShaderStage.COMPUTE,
+      44 +          buffer: { type: 'read-only-storage' },
+      45 +        },
+      46 +      ],
+      47      });
+      48
+      49      const accumBGL = device.createBindGroupLayout({
+
+● Update(src\engine\gpu\PipelineManager.ts)
+  ⎿  Added 6 lines, removed 1 line
+      66        ],
+      67      });
+      68
+      69 -    const raytraceModule = await shaders.createModule('raytrace
+         -.wgsl', raytraceSrc);
+      69 +    // WGSL has no #include: constants (generated from TS) + in
+         +tersect +
+      70 +    // raytrace are concatenated in declared order (PLAN.md §9)
+         +.
+      71 +    const raytraceModule = await shaders.createModule(
+      72 +      'raytrace(composed)',
+      73 +      shaders.compose(wgslConstants(), intersectSrc, raytraceSr
+         +c),
+      74 +    );
+      75      const compute = device.createComputePipeline({
+      76        label: 'raytrace-pipeline',
+      77        layout: device.createPipelineLayout({
+
+● Update(src\engine\scene\Camera.ts)
+  ⎿  Added 13 lines
+      52      return Math.tan((this.fovYDeg * DEG_TO_RAD) / 2);
+      53    }
+      54
+      55 +  private basisCache: CameraBasis | null = null;
+      56 +  private basisCacheVersion = -1;
+      57 +
+      58 +  /** Memoized per version so idle frames allocate nothing (CLA
+         +UDE.md rule). */
+      59    basis(): CameraBasis {
+      60 +    if (this.basisCache && this.basisCacheVersion === this.vers
+         +ion) {
+      61 +      return this.basisCache;
+      62 +    }
+      63 +    this.basisCache = this.computeBasis();
+      64 +    this.basisCacheVersion = this.version;
+      65 +    return this.basisCache;
+      66 +  }
+      67 +
+      68 +  private computeBasis(): CameraBasis {
+      69      const yaw = this.yawDeg * DEG_TO_RAD;
+      70      const pitch = this.pitchDeg * DEG_TO_RAD;
+      71      const cp = Math.cos(pitch);
+
+● Update(tsconfig.json)
+  ⎿  Added 2 lines, removed 1 line
+      11      "noFallthroughCasesInSwitch": true,
+      12      "noEmit": true,
+      13      "skipLibCheck": true,
+      14 -    "isolatedModules": true
+      14 +    "isolatedModules": true,
+      15 +    "resolveJsonModule": true
+      16    },
+      17    "include": ["src", "tests"]
+      18  }
+
+● Now the Renderer update — 96-byte FrameUniforms, the primitive storage buffer,
+  and the new renderFrame(camera, scene):
+
+● Write(src\engine\gpu\Renderer.ts)
+  ⎿  Added 73 lines, removed 17 lines
+       1  import type { Pipelines } from './PipelineManager';
+       2  import type { WebGPUDeviceManager } from './WebGPUDeviceManager
+          ';
+       3 -import { ACCUM_FORMAT, RENDER_SCALE_DEFAULT, WORKGROUP_SIZE } f
+         -rom '../../math/constants';
+       3 +import { ScenePacker } from './ScenePacker';
+       4 +import type { Camera } from '../scene/Camera';
+       5 +import type { Scene } from '../scene/Scene';
+       6 +import {
+       7 +  ACCUM_FORMAT,
+       8 +  FRAME_UNIFORMS_BYTES,
+       9 +  MAX_PRIMITIVES,
+      10 +  PRIM_STRIDE_BYTES,
+      11 +  RENDER_SCALE_DEFAULT,
+      12 +  WORKGROUP_SIZE,
+      13 +} from '../../math/constants';
+      14
+      15  /**
+       6 - * Frame orchestration (PLAN.md §9): upload frame uniforms, run
+         - the compute
+       7 - * pass into the ping-pong accumulation textures, blit the fres
+         -hly written
+       8 - * texture to the swap chain. One encoder, one submit per frame
+         -. No per-frame
+       9 - * allocations (CLAUDE.md rule) — uniform scratch and bind grou
+         -ps are reused.
+      16 + * Frame orchestration (PLAN.md §9): upload dirty scene + frame
+         + uniforms, run
+      17 + * the compute pass into the ping-pong accumulation textures, b
+         +lit the freshly
+      18 + * written texture to the swap chain. One encoder, one submit p
+         +er frame. No
+      19 + * per-frame allocations in steady state (CLAUDE.md rule).
+      20 + *
+      21 + * FrameUniforms layout (96 B, mirrored by raytrace.wgsl):
+      22 + *   f32[0..2] camPos      f32[3]  pad
+      23 + *   f32[4..6] camFwd      f32[7]  tanHalfFov
+      24 + *   f32[8..10] camRight   f32[11] aspect
+      25 + *   f32[12..14] camUp     f32[15] pad
+      26 + *   f32[16..17] resolution  u32[18] frameIndex  u32[19] sample
+         +Count
+      27 + *   u32[20] maxBounces   u32[21] primCount   u32[22] lightCoun
+         +t   u32[23] flags
+      28   */
+      29  export class Renderer {
+      30    private readonly device: GPUDevice;
+      31    private readonly uniformBuffer: GPUBuffer;
+      14 -  private readonly uniformScratch = new ArrayBuffer(16);
+      32 +  private readonly uniformScratch = new ArrayBuffer(FRAME_UNIFO
+         +RMS_BYTES);
+      33    private readonly uniformF32: Float32Array;
+      34    private readonly uniformU32: Uint32Array;
+      35    private readonly sampler: GPUSampler;
+      36    private readonly frameBindGroup: GPUBindGroup;
+      19 -  private readonly emptySceneBindGroup: GPUBindGroup;
+      37 +  private readonly primBuffer: GPUBuffer;
+      38 +  private readonly sceneBindGroup: GPUBindGroup;
+      39 +  private readonly packer = new ScenePacker();
+      40
+      41    private accumTextures: [GPUTexture, GPUTexture] | null = null
+          ;
+      42    private accumBindGroups: [GPUBindGroup, GPUBindGroup] | null
+          = null;
+     ...
+      48    private internalWidth = 0;
+      49    private internalHeight = 0;
+      50    private frameIndex = 0;
+      51 +  private uploadedSceneVersion = -1;
+      52
+      53    readonly renderScale = RENDER_SCALE_DEFAULT;
+      54
+     ...
+      61      this.uniformU32 = new Uint32Array(this.uniformScratch);
+      62      this.uniformBuffer = this.device.createBuffer({
+      63        label: 'frame-uniforms',
+      43 -      size: this.uniformScratch.byteLength,
+      64 +      size: FRAME_UNIFORMS_BYTES,
+      65        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+      66      });
+      67      this.sampler = this.device.createSampler({
+     ...
+      74        layout: pipelines.frameBGL,
+      75        entries: [{ binding: 0, resource: { buffer: this.uniformB
+          uffer } }],
+      76      });
+      56 -    this.emptySceneBindGroup = this.device.createBindGroup({
+      57 -      label: 'scene-bg-placeholder',
+      77 +    this.primBuffer = this.device.createBuffer({
+      78 +      label: 'scene-primitives',
+      79 +      size: MAX_PRIMITIVES * PRIM_STRIDE_BYTES,
+      80 +      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+      81 +    });
+      82 +    this.sceneBindGroup = this.device.createBindGroup({
+      83 +      label: 'scene-bg',
+      84        layout: pipelines.sceneBGL,
+      59 -      entries: [],
+      85 +      entries: [{ binding: 0, resource: { buffer: this.primBuff
+         +er } }],
+      86      });
+      87    }
+      88
+     ...
+      164      this.lastWritten = 1;
+      165    }
+      166
+      141 -  renderFrame(): void {
+      167 +  renderFrame(camera: Camera, scene: Scene): void {
+      168      if (!this.accumBindGroups || !this.blitBindGroups) return;
+      169
+      144 -    this.uniformF32[0] = this.internalWidth;
+      145 -    this.uniformF32[1] = this.internalHeight;
+      146 -    this.uniformU32[2] = this.frameIndex;
+      147 -    this.uniformU32[3] = 0; // sampleCount — accumulation logi
+          -c arrives at M4
+      170 +    // Upload scene geometry only when it changed (PLAN.md §10
+          + dirty model).
+      171 +    if (scene.version !== this.uploadedSceneVersion) {
+      172 +      this.packer.pack(scene.primitives);
+      173 +      if (this.packer.usedBytes > 0) {
+      174 +        this.device.queue.writeBuffer(this.primBuffer, 0, this
+          +.packer.buffer, 0, this.packer.usedBytes);
+      175 +      }
+      176 +      this.uploadedSceneVersion = scene.version;
+      177 +    }
+      178 +
+      179 +    const { position, forward, right, up } = camera.basis();
+      180 +    const f32 = this.uniformF32;
+      181 +    const u32 = this.uniformU32;
+      182 +    f32[0] = position.x;
+      183 +    f32[1] = position.y;
+      184 +    f32[2] = position.z;
+      185 +    f32[4] = forward.x;
+      186 +    f32[5] = forward.y;
+      187 +    f32[6] = forward.z;
+      188 +    f32[7] = camera.tanHalfFov;
+      189 +    f32[8] = right.x;
+      190 +    f32[9] = right.y;
+      191 +    f32[10] = right.z;
+      192 +    f32[11] = this.internalWidth / this.internalHeight;
+      193 +    f32[12] = up.x;
+      194 +    f32[13] = up.y;
+      195 +    f32[14] = up.z;
+      196 +    f32[16] = this.internalWidth;
+      197 +    f32[17] = this.internalHeight;
+      198 +    u32[18] = this.frameIndex;
+      199 +    u32[19] = 0; // sampleCount — accumulation arrives at M4
+      200 +    u32[20] = 0; // maxBounces — bounces arrive at M4
+      201 +    u32[21] = this.packer.count;
+      202 +    u32[22] = 0; // lightCount — lights arrive at M3
+      203 +    u32[23] = 0; // flags
+      204      this.device.queue.writeBuffer(this.uniformBuffer, 0, this.
+           uniformScratch);
+      205
+      206      const encoder = this.device.createCommandEncoder({ label:
+           'frame-encoder' });
+     ...
+      208      const computePass = encoder.beginComputePass({ label: 'ray
+           trace-pass' });
+      209      computePass.setPipeline(this.pipelines.compute);
+      210      computePass.setBindGroup(0, this.frameBindGroup);
+      155 -    computePass.setBindGroup(1, this.emptySceneBindGroup);
+      211 +    computePass.setBindGroup(1, this.sceneBindGroup);
+      212      computePass.setBindGroup(2, this.accumBindGroups[this.pari
+           ty]);
+      213      computePass.dispatchWorkgroups(
+      214        Math.ceil(this.internalWidth / WORKGROUP_SIZE),
+
+● Now main.ts — level loading, input wiring, and the ?parity mode:
+
+● Update(src\main.ts)
+  ⎿  Added 7 lines, removed 1 line
+       1 +import { runParityHarness } from './engine/debug/ParityHarness'
+         +;
+       2  import { GameLoop } from './engine/GameLoop';
+       3  import { PipelineManager } from './engine/gpu/PipelineManager';
+       4  import { Renderer } from './engine/gpu/Renderer';
+       5  import { ShaderManager } from './engine/gpu/ShaderManager';
+       6  import { WebGPUDeviceManager, WebGPUUnavailableError } from './
+          engine/gpu/WebGPUDeviceManager';
+       7 +import { InputManager } from './engine/input/InputManager';
+       8 +import type { Camera } from './engine/scene/Camera';
+       9 +import { loadLevel } from './engine/scene/LevelLoader';
+      10 +import type { Scene } from './engine/scene/Scene';
+      11 +import { devScene } from './game/levels/devScene';
+      12  import { MAX_DPR } from './math/constants';
+      13
+      14  declare global {
+      15    interface Window {
+      16      /** Dev/verification handle (selftest, DevTools checks). No
+          t a public API. */
+      11 -    mirrorforge?: { renderer: Renderer };
+      17 +    mirrorforge?: { renderer: Renderer; camera: Camera; scene:
+         +Scene };
+      18    }
+      19  }
+      20
+
+● Update(src\main.ts)
+  ⎿  Added 22 lines, removed 2 lines
+      105    const shaders = new ShaderManager(dm.device);
+      106    const pipelines = await new PipelineManager().build(dm.devic
+           e, shaders, dm.format);
+      107    const renderer = new Renderer(dm, pipelines);
+      108 -  window.mirrorforge = { renderer };
+      108 +  const { scene, camera } = loadLevel(devScene);
+      109 +  window.mirrorforge = { renderer, camera, scene };
+      110
+      111 +  new InputManager(canvas, {
+      112 +    orbit: (dx, dy) => camera.orbit(-dx * 0.25, -dy * 0.25),
+      113 +    zoom: (deltaY) => camera.zoom(Math.exp(deltaY * 0.001)),
+      114 +  });
+      115 +
+      116    const applySize = (): void => {
+      117      const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR
+           );
+      118      const w = Math.max(1, Math.floor(canvas.clientWidth * dpr)
+           );
+     ...
+      126    applySize();
+      127    window.addEventListener('resize', applySize);
+      128
+      123 -  const loop = new GameLoop(() => renderer.renderFrame());
+      129 +  const loop = new GameLoop(() => renderer.renderFrame(camera,
+          + scene));
+      130    loop.start();
+      131
+      132    if (params.has('selftest')) {
+      133      void runSelftest(renderer);
+      134    }
+      135 +  if (params.has('parity')) {
+      136 +    void runParity(dm.device);
+      137 +  }
+      138  }
+      139
+      140 +async function runParity(device: GPUDevice): Promise<void> {
+      141 +  const report = await runParityHarness(device);
+      142 +  const headline = `PARITY ${report.pass ? 'PASS' : 'FAIL'} ($
+          +{report.passed}/${report.total})`;
+      147 +  banner.textContent = headline;
+      148 +  document.getElementById('hud')?.appendChild(banner);
+      149 +}
+      150 +
+      151  void boot();
+
+● Now the unit test suites:
+
+● Write(tests\vec3.test.ts)
+  ⎿  Wrote 43 lines to tests\vec3.test.ts
+       1 import { describe, expect, it } from 'vitest';
+       2 import { Vec3 } from '../src/math/Vec3';
+       3
+       4 describe('Vec3', () => {
+       5   it('adds, subtracts, scales', () => {
+       6     const a = new Vec3(1, 2, 3);
+       7     const b = new Vec3(4, -5, 6);
+       8     expect(a.add(b).toArray()).toEqual([5, -3, 9]);
+       9     expect(a.sub(b).toArray()).toEqual([-3, 7, -3]);
+      10     expect(a.scale(2).toArray()).toEqual([2, 4, 6]);
+     … +33 lines (ctrl+o to expand)
+
+● Write(tests\mat4.test.ts)
+  ⎿  Wrote 52 lines to tests\mat4.test.ts
+      1 import { describe, expect, it } from 'vitest';
+      2 import { Mat4 } from '../src/math/Mat4';
+      3 import { Vec3 } from '../src/math/Vec3';
+      4
+      5 describe('Mat4', () => {
+      6   it('identity leaves points unchanged', () => {
+      7     const p = new Vec3(1, -2, 3);
+      8     expect(Mat4.identity().transformPoint(p).equalsApprox(p)).toB
+        e(true);
+      9   });
+     … +50 lines (ctrl+o to expand)
+
+● Write(tests\camera.test.ts)
+  ⎿  Wrote 65 lines to tests\camera.test.ts
+       1 import { describe, expect, it } from 'vitest';
+       2 import { Camera } from '../src/engine/scene/Camera';
+       3 import { Vec3 } from '../src/math/Vec3';
+       4
+       5 describe('Camera (orbit)', () => {
+       6   it('yaw=0 pitch=0 sits on +Z looking down -Z', () => {
+       7     const cam = new Camera(new Vec3(0, 0, 0), 5, 0, 0, 60);
+       8     const { position, forward } = cam.basis();
+       9     expect(position.equalsApprox(new Vec3(0, 0, 5))).toBe(true);
+      10     expect(forward.equalsApprox(new Vec3(0, 0, -1))).toBe(true);
+     … +60 lines (ctrl+o to expand)
+
+● Write(tests\intersect.test.ts)
+  ⎿  Wrote 101 lines to tests\intersect.test.ts
+      1 import { describe, expect, it } from 'vitest';
+      2 import { primFromDef } from '../src/engine/scene/Geometry';
+      3 import type { PrimitiveDef } from '../src/engine/scene/LevelTypes
+        ';
+      4 import { EPS, T_MAX } from '../src/math/constants';
+      5 import { hitPrimitive, nearestHit } from '../src/math/intersect';
+      6 import { Ray } from '../src/math/Ray';
+      7 import { reflect } from '../src/math/reflect';
+      8 import { Vec3 } from '../src/math/Vec3';
+      9 import vectors from './vectors/intersections.json';
+     … +104 lines (ctrl+o to expand)
+
+● Write(tests\packer.test.ts)
+  ⎿  Wrote 95 lines to tests\packer.test.ts
+       1 import { describe, expect, it } from 'vitest';
+       2 import { ScenePacker } from '../src/engine/gpu/ScenePacker';
+       3 import { primFromDef } from '../src/engine/scene/Geometry';
+       4 import {
+       5   MAX_PRIMITIVES,
+       6   PRIM_KIND,
+       7   PRIM_STRIDE_BYTES,
+       8   PRIM_STRIDE_FLOATS,
+       9 } from '../src/math/constants';
+      10 import type { Prim } from '../src/math/intersect';
+     … +96 lines (ctrl+o to expand)
+
+● PowerShell(npm run typecheck; npm test)
+  ⎿  Error: Exit code 1
+     > mirrorforge@0.1.0 typecheck
+     > tsc --noEmit
+
+
+     > mirrorforge@0.1.0 test
+     > vitest run --passWithNoTests
+
+
+      RUN  v3.2.6 C:/Users/simon/Downloads/mythos_collection/mythos_van_zyl
+     … +50 lines (ctrl+o to expand)
+
+● Update(tests\intersect.test.ts)
+  ⎿  Added 3 lines, removed 2 lines
+      40        expect(h.point.equalsApprox(expPoint, TOL)).toBe(true);
+      41        expect(h.normal.equalsApprox(expNormal, TOL)).toBe(true);
+      42        expect(h.normal.length()).toBeCloseTo(1, 4);
+      43 -      // Normals always face the incoming ray.
+      44 -      expect(h.normal.dot(ray.dir)).toBeLessThan(0);
+      43 +      // Normals always face the incoming ray (equality only on
+         + exact tangents,
+      44 +      // where the normal is perpendicular to the ray).
+      45 +      expect(h.normal.dot(ray.dir)).toBeLessThanOrEqual(0);
+      46      });
+      47    }
+      48  });
+
+● PowerShell(npm test)
+  ⎿  > mirrorforge@0.1.0 test
+     > vitest run --passWithNoTests
+     … +13 lines (ctrl+o to expand)
+
+● All 46 tests green. Now browser verification — the dev server hot-reloads, so
+  I'll reload the page and check the scene:
+
+  Called chrome-devtools 12 times (ctrl+o to expand)
+
+● All checks pass with a clean console. Measuring FPS for the worklog (CLAUDE.md
+  requires it per milestone):
+
+  Called chrome-devtools (ctrl+o to expand)
+
+● Update(docs\worklog.md)
+  ⎿  Added 35 lines
+      42  is supported on this adapter.
+      43
+      44  **Open issues:** none blocking Milestone 2.
+      45 +
+      46 +---
+      47 +
+      48 +## Milestone 2 — Camera and scene render basic geometry (2026-0
+         +6-10)
+      49 +
+      50 +**Built:** math layer (`Vec3`, `Mat4` column-major with WebGPU
+         +z∈[0,1] perspective +
+      51 +general inverse, `Ray`, `reflect`); intersection library `math/
+         +intersect.ts`
+      52 +(plane/quad/sphere/oriented-box, uniform face-forward normal ru
+         +le, shrinking-tMax
+      53 +nearestHit) mirrored one-to-one in `shaders/intersect.wgsl`; WG
+         +SL constants (EPS, T_MAX)
+      54 +generated from `math/constants.ts` via `wgslConstants()` — sing
+         +le source of truth (R6);
+      55 +orbit `Camera` (memoized basis, `rayThrough` = CPU mirror of GP
+         +U camera_ray);
+      56 +`Scene` registry + `LevelTypes`/`Geometry`/`LevelLoader` (valid
+         +ated defs → runtime prims);
+      57 +`ScenePacker` (64-byte Primitive struct, layout locked by tests
+         + — R3); Renderer upgraded
+      58 +to 96-byte FrameUniforms + dirty-versioned primitive buffer upl
+         +oad; `InputManager`
+      59 +(drag-orbit, wheel-zoom); `?parity` harness running production
+         +intersect.wgsl on GPU
+      60 +against shared vectors; M2 dev scene (plane, 2 spheres, yawed b
+         +ox, quad).
+      61 +
+      62 +**Verified:**
+      63 +- `npm test`: 46/46 green (vec3, mat4, camera, intersect incl.
+         +17 shared vectors, packer).
+      64 +  One test-side fix during the run: tangent-graze case has dot(
+         +N,D) = 0, assertion
+      65 +  relaxed to ≤ 0 (math was correct).
+      66 +- `?parity`: **PARITY PASS (17/17)** — GPU intersection functio
+         +ns match TS on all shared
+      67 +  vectors (docs/screenshots/m2-parity-selftest.png).
+      68 +- `?selftest`: SELFTEST PASS.
+      69 +- Console: zero errors/warnings.
+      70 +- Visual (DevTools MCP): normal-shaded scene correct (docs/scre
+         +enshots/m2-scene.png);
+      71 +  programmatic orbit (yaw 35→120, pitch 18→30, zoom 8→6.4) re-r
+         +enders correctly from the
+      72 +  new angle, quad correctly近 edge-on; sphere silhouettes round
+         +; no acne speckle.
+      73 +- Note: the slightly bowed floor/background boundary is the T_M
+         +AX=100 ray-budget circle
+      74 +  on the infinite plane (expected; Chamber 01 is enclosed, so n
+         +ot player-visible).
+      75 +
+      76 +**Performance:** 105 FPS at 1442×686 internal — on the Intel UH
+         +D (integrated), real
+      77 +per-pixel ray tracing, 5 primitives, 0 bounces. Comfortable hea
+         +droom for M3/M4.
+      78 +
+      79 +**Open issues:** none blocking Milestone 3.
+
+● Update(docs\acceptance.md)
+  ⎿  Added 1 line, removed 1 line
+       5  ## Platform & plumbing
+       6  - [ ] 1. `npm run dev` serves; `npm run build && npm run previe
+          w` serves an equivalent production bundle; both with zero conso
+          le errors/warnings.
+       7  - [x] 2. Non-WebGPU path (`?nogpu`) shows the styled detection
+          screen — never a dead canvas. *(M1: docs/screenshots/m1-nogpu.p
+          ng)*
+       8 -- [ ] 3. `?selftest` prints `SELFTEST PASS`; `?parity` reports
+         -all intersection vectors PASS.
+       8 +- [x] 3. `?selftest` prints `SELFTEST PASS`; `?parity` reports
+         +all intersection vectors PASS. *(M2: PARITY PASS 17/17 + SELFTE
+         +ST PASS, docs/screenshots/m2-parity-selftest.png — re-verify af
+         +ter every intersect change)*
+       9
+      10  ## Rendering
+      11  - [ ] 4. Multi-bounce reflections: chrome spheres reflect the r
+          oom; mirrors reflect mirrors at ≥2 bounce depth.
+
+● Fixing a stray character that slipped into the worklog:
+
+● Update(docs\worklog.md)
+  ⎿  Added 1 line, removed 1 line
+      69  - Console: zero errors/warnings.
+      70  - Visual (DevTools MCP): normal-shaded scene correct (docs/scre
+          enshots/m2-scene.png);
+      71    programmatic orbit (yaw 35→120, pitch 18→30, zoom 8→6.4) re-r
+          enders correctly from the
+      72 -  new angle, quad correctly近 edge-on; sphere silhouettes round
+         -; no acne speckle.
+      72 +  new angle, quad correctly near edge-on; sphere silhouettes ro
+  ScenePacker and runs the production WGSL — so one dispatch simultaneously
+  validated the byte layout (risk R3) and the intersection math (risk R6). A
+  wrong offset would have failed loudly as garbage t values, not silently as
+  warped geometry three milestones later.
+  - Generating WGSL constants from TypeScript (const EPS: f32 = ${EPS}) is the
+  cheapest possible enforcement of the "one source of truth" rule — the two
+  languages literally cannot disagree about epsilon, which is exactly the kind
+  of value that causes invisible CPU/GPU drift when retyped by hand.
+  ─────────────────────────────────────────────────
+
+  Next is Milestone 3 — materials and lighting: the material table, Lambert
+  diffuse with shadow rays, point/directional lights, emissive support, and
+  tonemapping. Say "start Milestone 3" when ready.
+
+✻ Baked for 17m 52s · 1 shell still running
+
+※ recap: Building MirrorForge, a WebGPU ray-tracing puzzle game, milestone by     milestone. Milestones 1-2 are done and committed: the engine renders an
+  orbitable 3D scene with all tests passing. Next action: start Milestone 3,      materials and lighting. (disable recaps in /config)
+
+───────────────────────────────────────────────────────────────────── van_zyl ──
+> 
+────────────────────────────────────────────────────────────────────────────────
+  | Fable 5 | mythos_van_zyl | main | ctx 32% | 5h 27% | 7d 30% |
+  ⏵⏵ bypass permissions on · 1 shell · ← for agents
+                                                         Remote Control active
+28% used for milestone 2
+
