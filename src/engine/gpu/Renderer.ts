@@ -1,22 +1,42 @@
 import type { Pipelines } from './PipelineManager';
 import type { WebGPUDeviceManager } from './WebGPUDeviceManager';
-import { ACCUM_FORMAT, RENDER_SCALE_DEFAULT, WORKGROUP_SIZE } from '../../math/constants';
+import { ScenePacker } from './ScenePacker';
+import type { Camera } from '../scene/Camera';
+import type { Scene } from '../scene/Scene';
+import {
+  ACCUM_FORMAT,
+  FRAME_UNIFORMS_BYTES,
+  MAX_PRIMITIVES,
+  PRIM_STRIDE_BYTES,
+  RENDER_SCALE_DEFAULT,
+  WORKGROUP_SIZE,
+} from '../../math/constants';
 
 /**
- * Frame orchestration (PLAN.md §9): upload frame uniforms, run the compute
- * pass into the ping-pong accumulation textures, blit the freshly written
- * texture to the swap chain. One encoder, one submit per frame. No per-frame
- * allocations (CLAUDE.md rule) — uniform scratch and bind groups are reused.
+ * Frame orchestration (PLAN.md §9): upload dirty scene + frame uniforms, run
+ * the compute pass into the ping-pong accumulation textures, blit the freshly
+ * written texture to the swap chain. One encoder, one submit per frame. No
+ * per-frame allocations in steady state (CLAUDE.md rule).
+ *
+ * FrameUniforms layout (96 B, mirrored by raytrace.wgsl):
+ *   f32[0..2] camPos      f32[3]  pad
+ *   f32[4..6] camFwd      f32[7]  tanHalfFov
+ *   f32[8..10] camRight   f32[11] aspect
+ *   f32[12..14] camUp     f32[15] pad
+ *   f32[16..17] resolution  u32[18] frameIndex  u32[19] sampleCount
+ *   u32[20] maxBounces   u32[21] primCount   u32[22] lightCount   u32[23] flags
  */
 export class Renderer {
   private readonly device: GPUDevice;
   private readonly uniformBuffer: GPUBuffer;
-  private readonly uniformScratch = new ArrayBuffer(16);
+  private readonly uniformScratch = new ArrayBuffer(FRAME_UNIFORMS_BYTES);
   private readonly uniformF32: Float32Array;
   private readonly uniformU32: Uint32Array;
   private readonly sampler: GPUSampler;
   private readonly frameBindGroup: GPUBindGroup;
-  private readonly emptySceneBindGroup: GPUBindGroup;
+  private readonly primBuffer: GPUBuffer;
+  private readonly sceneBindGroup: GPUBindGroup;
+  private readonly packer = new ScenePacker();
 
   private accumTextures: [GPUTexture, GPUTexture] | null = null;
   private accumBindGroups: [GPUBindGroup, GPUBindGroup] | null = null;
@@ -28,6 +48,7 @@ export class Renderer {
   private internalWidth = 0;
   private internalHeight = 0;
   private frameIndex = 0;
+  private uploadedSceneVersion = -1;
 
   readonly renderScale = RENDER_SCALE_DEFAULT;
 
@@ -40,7 +61,7 @@ export class Renderer {
     this.uniformU32 = new Uint32Array(this.uniformScratch);
     this.uniformBuffer = this.device.createBuffer({
       label: 'frame-uniforms',
-      size: this.uniformScratch.byteLength,
+      size: FRAME_UNIFORMS_BYTES,
       usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
     });
     this.sampler = this.device.createSampler({
@@ -53,10 +74,15 @@ export class Renderer {
       layout: pipelines.frameBGL,
       entries: [{ binding: 0, resource: { buffer: this.uniformBuffer } }],
     });
-    this.emptySceneBindGroup = this.device.createBindGroup({
-      label: 'scene-bg-placeholder',
+    this.primBuffer = this.device.createBuffer({
+      label: 'scene-primitives',
+      size: MAX_PRIMITIVES * PRIM_STRIDE_BYTES,
+      usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST,
+    });
+    this.sceneBindGroup = this.device.createBindGroup({
+      label: 'scene-bg',
       layout: pipelines.sceneBGL,
-      entries: [],
+      entries: [{ binding: 0, resource: { buffer: this.primBuffer } }],
     });
   }
 
@@ -138,13 +164,43 @@ export class Renderer {
     this.lastWritten = 1;
   }
 
-  renderFrame(): void {
+  renderFrame(camera: Camera, scene: Scene): void {
     if (!this.accumBindGroups || !this.blitBindGroups) return;
 
-    this.uniformF32[0] = this.internalWidth;
-    this.uniformF32[1] = this.internalHeight;
-    this.uniformU32[2] = this.frameIndex;
-    this.uniformU32[3] = 0; // sampleCount — accumulation logic arrives at M4
+    // Upload scene geometry only when it changed (PLAN.md §10 dirty model).
+    if (scene.version !== this.uploadedSceneVersion) {
+      this.packer.pack(scene.primitives);
+      if (this.packer.usedBytes > 0) {
+        this.device.queue.writeBuffer(this.primBuffer, 0, this.packer.buffer, 0, this.packer.usedBytes);
+      }
+      this.uploadedSceneVersion = scene.version;
+    }
+
+    const { position, forward, right, up } = camera.basis();
+    const f32 = this.uniformF32;
+    const u32 = this.uniformU32;
+    f32[0] = position.x;
+    f32[1] = position.y;
+    f32[2] = position.z;
+    f32[4] = forward.x;
+    f32[5] = forward.y;
+    f32[6] = forward.z;
+    f32[7] = camera.tanHalfFov;
+    f32[8] = right.x;
+    f32[9] = right.y;
+    f32[10] = right.z;
+    f32[11] = this.internalWidth / this.internalHeight;
+    f32[12] = up.x;
+    f32[13] = up.y;
+    f32[14] = up.z;
+    f32[16] = this.internalWidth;
+    f32[17] = this.internalHeight;
+    u32[18] = this.frameIndex;
+    u32[19] = 0; // sampleCount — accumulation arrives at M4
+    u32[20] = 0; // maxBounces — bounces arrive at M4
+    u32[21] = this.packer.count;
+    u32[22] = 0; // lightCount — lights arrive at M3
+    u32[23] = 0; // flags
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformScratch);
 
     const encoder = this.device.createCommandEncoder({ label: 'frame-encoder' });
@@ -152,7 +208,7 @@ export class Renderer {
     const computePass = encoder.beginComputePass({ label: 'raytrace-pass' });
     computePass.setPipeline(this.pipelines.compute);
     computePass.setBindGroup(0, this.frameBindGroup);
-    computePass.setBindGroup(1, this.emptySceneBindGroup);
+    computePass.setBindGroup(1, this.sceneBindGroup);
     computePass.setBindGroup(2, this.accumBindGroups[this.parity]);
     computePass.dispatchWorkgroups(
       Math.ceil(this.internalWidth / WORKGROUP_SIZE),

@@ -1,14 +1,20 @@
+import { runParityHarness } from './engine/debug/ParityHarness';
 import { GameLoop } from './engine/GameLoop';
 import { PipelineManager } from './engine/gpu/PipelineManager';
 import { Renderer } from './engine/gpu/Renderer';
 import { ShaderManager } from './engine/gpu/ShaderManager';
 import { WebGPUDeviceManager, WebGPUUnavailableError } from './engine/gpu/WebGPUDeviceManager';
+import { InputManager } from './engine/input/InputManager';
+import type { Camera } from './engine/scene/Camera';
+import { loadLevel } from './engine/scene/LevelLoader';
+import type { Scene } from './engine/scene/Scene';
+import { devScene } from './game/levels/devScene';
 import { MAX_DPR } from './math/constants';
 
 declare global {
   interface Window {
     /** Dev/verification handle (selftest, DevTools checks). Not a public API. */
-    mirrorforge?: { renderer: Renderer };
+    mirrorforge?: { renderer: Renderer; camera: Camera; scene: Scene };
   }
 }
 
@@ -99,7 +105,13 @@ async function boot(): Promise<void> {
   const shaders = new ShaderManager(dm.device);
   const pipelines = await new PipelineManager().build(dm.device, shaders, dm.format);
   const renderer = new Renderer(dm, pipelines);
-  window.mirrorforge = { renderer };
+  const { scene, camera } = loadLevel(devScene);
+  window.mirrorforge = { renderer, camera, scene };
+
+  new InputManager(canvas, {
+    orbit: (dx, dy) => camera.orbit(-dx * 0.25, -dy * 0.25),
+    zoom: (deltaY) => camera.zoom(Math.exp(deltaY * 0.001)),
+  });
 
   const applySize = (): void => {
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -114,12 +126,26 @@ async function boot(): Promise<void> {
   applySize();
   window.addEventListener('resize', applySize);
 
-  const loop = new GameLoop(() => renderer.renderFrame());
+  const loop = new GameLoop(() => renderer.renderFrame(camera, scene));
   loop.start();
 
   if (params.has('selftest')) {
     void runSelftest(renderer);
   }
+  if (params.has('parity')) {
+    void runParity(dm.device);
+  }
+}
+
+async function runParity(device: GPUDevice): Promise<void> {
+  const report = await runParityHarness(device);
+  const headline = `PARITY ${report.pass ? 'PASS' : 'FAIL'} (${report.passed}/${report.total})`;
+  console.log(`[MirrorForge parity]\n${report.lines.join('\n')}\n${headline}`);
+  const banner = document.createElement('div');
+  banner.className = 'selftest';
+  banner.style.top = '44px';
+  banner.textContent = headline;
+  document.getElementById('hud')?.appendChild(banner);
 }
 
 void boot();

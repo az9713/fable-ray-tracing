@@ -5,7 +5,7 @@ Ticked only with recorded evidence (worklog entry, screenshot, or test run).
 ## Platform & plumbing
 - [ ] 1. `npm run dev` serves; `npm run build && npm run preview` serves an equivalent production bundle; both with zero console errors/warnings.
 - [x] 2. Non-WebGPU path (`?nogpu`) shows the styled detection screen — never a dead canvas. *(M1: docs/screenshots/m1-nogpu.png)*
-- [ ] 3. `?selftest` prints `SELFTEST PASS`; `?parity` reports all intersection vectors PASS.
+- [x] 3. `?selftest` prints `SELFTEST PASS`; `?parity` reports all intersection vectors PASS. *(M2: PARITY PASS 17/17 + SELFTEST PASS, docs/screenshots/m2-parity-selftest.png — re-verify after every intersect change)*
 
 ## Rendering
 - [ ] 4. Multi-bounce reflections: chrome spheres reflect the room; mirrors reflect mirrors at ≥2 bounce depth.

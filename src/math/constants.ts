@@ -1,6 +1,7 @@
 /**
  * Single source of truth for engine tuning constants (CLAUDE.md rule).
- * WGSL-side values must be injected/derived from these — never re-typed as literals.
+ * WGSL-side values are injected from these via wgslConstants() — never
+ * re-typed as literals in shader code.
  */
 
 /** Internal render resolution as a fraction of canvas resolution (PLAN.md §6.8). */
@@ -14,3 +15,33 @@ export const ACCUM_FORMAT: GPUTextureFormat = 'rgba16float';
 
 /** Compute workgroup edge size; raytrace.wgsl uses @workgroup_size(8, 8). */
 export const WORKGROUP_SIZE = 8;
+
+/**
+ * Ray epsilon (PLAN.md §6.3): minimum hit distance, and the offset applied
+ * along the normal when spawning bounce rays, preventing self-intersection.
+ * MUST be identical in TS and WGSL — R6 mitigation.
+ */
+export const EPS = 1e-3;
+
+/** Default maximum ray distance (PLAN.md §6.3). */
+export const T_MAX = 100;
+
+/** Hard primitive ceiling — fixed-size GPU buffer (PLAN.md §6.8). */
+export const MAX_PRIMITIVES = 64;
+
+/** Primitive kind tags, shared by ScenePacker (TS) and intersect.wgsl (GPU). */
+export const PRIM_KIND = {
+  plane: 0,
+  quad: 1,
+  sphere: 2,
+  box: 3,
+  capsule: 4,
+} as const;
+export type PrimKindName = keyof typeof PRIM_KIND;
+
+/** GPU Primitive struct layout (PLAN.md §10): 16 B header + 3 × vec4f. */
+export const PRIM_STRIDE_FLOATS = 16;
+export const PRIM_STRIDE_BYTES = PRIM_STRIDE_FLOATS * 4;
+
+/** FrameUniforms size in bytes (PLAN.md §9): 4 × vec4 camera + 2 × 16 B. */
+export const FRAME_UNIFORMS_BYTES = 96;

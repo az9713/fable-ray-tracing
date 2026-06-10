@@ -42,3 +42,38 @@ logged at boot and will appear in the M7 overlay. Machine dpr is 1.25. `timestam
 is supported on this adapter.
 
 **Open issues:** none blocking Milestone 2.
+
+---
+
+## Milestone 2 — Camera and scene render basic geometry (2026-06-10)
+
+**Built:** math layer (`Vec3`, `Mat4` column-major with WebGPU z∈[0,1] perspective +
+general inverse, `Ray`, `reflect`); intersection library `math/intersect.ts`
+(plane/quad/sphere/oriented-box, uniform face-forward normal rule, shrinking-tMax
+nearestHit) mirrored one-to-one in `shaders/intersect.wgsl`; WGSL constants (EPS, T_MAX)
+generated from `math/constants.ts` via `wgslConstants()` — single source of truth (R6);
+orbit `Camera` (memoized basis, `rayThrough` = CPU mirror of GPU camera_ray);
+`Scene` registry + `LevelTypes`/`Geometry`/`LevelLoader` (validated defs → runtime prims);
+`ScenePacker` (64-byte Primitive struct, layout locked by tests — R3); Renderer upgraded
+to 96-byte FrameUniforms + dirty-versioned primitive buffer upload; `InputManager`
+(drag-orbit, wheel-zoom); `?parity` harness running production intersect.wgsl on GPU
+against shared vectors; M2 dev scene (plane, 2 spheres, yawed box, quad).
+
+**Verified:**
+- `npm test`: 46/46 green (vec3, mat4, camera, intersect incl. 17 shared vectors, packer).
+  One test-side fix during the run: tangent-graze case has dot(N,D) = 0, assertion
+  relaxed to ≤ 0 (math was correct).
+- `?parity`: **PARITY PASS (17/17)** — GPU intersection functions match TS on all shared
+  vectors (docs/screenshots/m2-parity-selftest.png).
+- `?selftest`: SELFTEST PASS.
+- Console: zero errors/warnings.
+- Visual (DevTools MCP): normal-shaded scene correct (docs/screenshots/m2-scene.png);
+  programmatic orbit (yaw 35→120, pitch 18→30, zoom 8→6.4) re-renders correctly from the
+  new angle, quad correctly near edge-on; sphere silhouettes round; no acne speckle.
+- Note: the slightly bowed floor/background boundary is the T_MAX=100 ray-budget circle
+  on the infinite plane (expected; Chamber 01 is enclosed, so not player-visible).
+
+**Performance:** 105 FPS at 1442×686 internal — on the Intel UHD (integrated), real
+per-pixel ray tracing, 5 primitives, 0 bounces. Comfortable headroom for M3/M4.
+
+**Open issues:** none blocking Milestone 3.

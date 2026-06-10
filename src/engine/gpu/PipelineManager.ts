@@ -1,5 +1,7 @@
 import type { ShaderManager } from './ShaderManager';
 import { ACCUM_FORMAT } from '../../math/constants';
+import { wgslConstants } from './wgslConstants';
+import intersectSrc from '../../shaders/intersect.wgsl?raw';
 import raytraceSrc from '../../shaders/raytrace.wgsl?raw';
 import blitSrc from '../../shaders/blit.wgsl?raw';
 
@@ -33,11 +35,15 @@ export class PipelineManager {
       ],
     });
 
-    // Scene data arrives in Milestone 2; the empty layout keeps group indices
-    // aligned with the final architecture from day one.
     const sceneBGL = device.createBindGroupLayout({
-      label: 'scene-bgl-placeholder',
-      entries: [],
+      label: 'scene-bgl',
+      entries: [
+        {
+          binding: 0,
+          visibility: GPUShaderStage.COMPUTE,
+          buffer: { type: 'read-only-storage' },
+        },
+      ],
     });
 
     const accumBGL = device.createBindGroupLayout({
@@ -60,7 +66,12 @@ export class PipelineManager {
       ],
     });
 
-    const raytraceModule = await shaders.createModule('raytrace.wgsl', raytraceSrc);
+    // WGSL has no #include: constants (generated from TS) + intersect +
+    // raytrace are concatenated in declared order (PLAN.md §9).
+    const raytraceModule = await shaders.createModule(
+      'raytrace(composed)',
+      shaders.compose(wgslConstants(), intersectSrc, raytraceSrc),
+    );
     const compute = device.createComputePipeline({
       label: 'raytrace-pipeline',
       layout: device.createPipelineLayout({

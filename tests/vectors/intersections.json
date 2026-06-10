@@ -1,0 +1,107 @@
+{
+  "description": "Shared TS/WGSL intersection test vectors (PLAN.md §14, R6 mitigation). All expected values are hand-computed and exact (axis-aligned setups and 3-4-5 triangles). Normals are geometric normals flipped toward the ray. Tolerance: 1e-4.",
+  "cases": [
+    {
+      "name": "plane: straight down onto floor",
+      "prim": { "kind": "plane", "normal": [0, 1, 0], "d": 0 },
+      "ray": { "origin": [0, 5, 0], "dir": [0, -1, 0] },
+      "expect": { "hit": true, "t": 5, "point": [0, 0, 0], "normal": [0, 1, 0] }
+    },
+    {
+      "name": "plane: parallel ray misses",
+      "prim": { "kind": "plane", "normal": [0, 1, 0], "d": 0 },
+      "ray": { "origin": [0, 1, 0], "dir": [1, 0, 0] },
+      "expect": { "hit": false }
+    },
+    {
+      "name": "plane: ray pointing away misses",
+      "prim": { "kind": "plane", "normal": [0, 1, 0], "d": 0 },
+      "ray": { "origin": [0, 1, 0], "dir": [0, 1, 0] },
+      "expect": { "hit": false }
+    },
+    {
+      "name": "plane: hit from below flips normal",
+      "prim": { "kind": "plane", "normal": [0, 1, 0], "d": 0 },
+      "ray": { "origin": [0, -2, 0], "dir": [0, 1, 0] },
+      "expect": { "hit": true, "t": 2, "point": [0, 0, 0], "normal": [0, -1, 0] }
+    },
+    {
+      "name": "sphere: head-on",
+      "prim": { "kind": "sphere", "center": [0, 0, -5], "radius": 1 },
+      "ray": { "origin": [0, 0, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": true, "t": 4, "point": [0, 0, -4], "normal": [0, 0, 1] }
+    },
+    {
+      "name": "sphere: exact tangent graze",
+      "prim": { "kind": "sphere", "center": [0, 0, -5], "radius": 1 },
+      "ray": { "origin": [1, 0, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": true, "t": 5, "point": [1, 0, -5], "normal": [1, 0, 0] }
+    },
+    {
+      "name": "sphere: clean miss",
+      "prim": { "kind": "sphere", "center": [0, 0, -5], "radius": 1 },
+      "ray": { "origin": [2.5, 0, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": false }
+    },
+    {
+      "name": "sphere: ray origin inside, normal flipped inward",
+      "prim": { "kind": "sphere", "center": [0, 0, -5], "radius": 1 },
+      "ray": { "origin": [0, 0, -5], "dir": [1, 0, 0] },
+      "expect": { "hit": true, "t": 1, "point": [1, 0, -5], "normal": [-1, 0, 0] }
+    },
+    {
+      "name": "sphere: 3-4-5 diagonal hit",
+      "prim": { "kind": "sphere", "center": [3, 0, -4], "radius": 1 },
+      "ray": { "origin": [0, 0, 0], "dir": [0.6, 0, -0.8] },
+      "expect": { "hit": true, "t": 4, "point": [2.4, 0, -3.2], "normal": [-0.6, 0, 0.8] }
+    },
+    {
+      "name": "quad: center hit",
+      "prim": { "kind": "quad", "center": [0, 0, -3], "normal": [0, 0, 1], "up": [0, 1, 0], "halfW": 1, "halfH": 0.5 },
+      "ray": { "origin": [0.5, 0.25, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": true, "t": 3, "point": [0.5, 0.25, -3], "normal": [0, 0, 1] }
+    },
+    {
+      "name": "quad: plane hit but outside bounds",
+      "prim": { "kind": "quad", "center": [0, 0, -3], "normal": [0, 0, 1], "up": [0, 1, 0], "halfW": 1, "halfH": 0.5 },
+      "ray": { "origin": [1.5, 0, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": false }
+    },
+    {
+      "name": "quad: exact corner is inclusive",
+      "prim": { "kind": "quad", "center": [0, 0, -3], "normal": [0, 0, 1], "up": [0, 1, 0], "halfW": 1, "halfH": 0.5 },
+      "ray": { "origin": [1, 0.5, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": true, "t": 3, "point": [1, 0.5, -3], "normal": [0, 0, 1] }
+    },
+    {
+      "name": "box: head-on +z face",
+      "prim": { "kind": "box", "center": [0, 0, -4], "halfExtents": [1, 1, 1], "yawDeg": 0 },
+      "ray": { "origin": [0, 0, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": true, "t": 3, "point": [0, 0, -3], "normal": [0, 0, 1] }
+    },
+    {
+      "name": "box: side hit -x face",
+      "prim": { "kind": "box", "center": [0, 0, -4], "halfExtents": [1, 1, 1], "yawDeg": 0 },
+      "ray": { "origin": [-5, 0, -4], "dir": [1, 0, 0] },
+      "expect": { "hit": true, "t": 4, "point": [-1, 0, -4], "normal": [-1, 0, 0] }
+    },
+    {
+      "name": "box: miss above",
+      "prim": { "kind": "box", "center": [0, 0, -4], "halfExtents": [1, 1, 1], "yawDeg": 0 },
+      "ray": { "origin": [0, 3, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": false }
+    },
+    {
+      "name": "box: ray origin inside, exit face normal flipped inward",
+      "prim": { "kind": "box", "center": [0, 0, -4], "halfExtents": [1, 1, 1], "yawDeg": 0 },
+      "ray": { "origin": [0, 0, -4], "dir": [0, 1, 0] },
+      "expect": { "hit": true, "t": 1, "point": [0, 1, -4], "normal": [0, -1, 0] }
+    },
+    {
+      "name": "box: yawed 90deg swaps extents",
+      "prim": { "kind": "box", "center": [0, 0, -4], "halfExtents": [2, 1, 0.5], "yawDeg": 90 },
+      "ray": { "origin": [0, 0, 0], "dir": [0, 0, -1] },
+      "expect": { "hit": true, "t": 2, "point": [0, 0, -2], "normal": [0, 0, 1] }
+    }
+  ]
+}
