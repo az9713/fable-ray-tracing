@@ -5,15 +5,18 @@ import type { Camera } from '../scene/Camera';
 import type { Scene } from '../scene/Scene';
 import {
   ACCUM_FORMAT,
+  FLAG_ACCUMULATE,
   FLAG_DEBUG_NORMALS,
   FRAME_UNIFORMS_BYTES,
   LIGHT_STRIDE_BYTES,
   MAT_STRIDE_BYTES,
+  MAX_BOUNCES_DEFAULT,
   MAX_LIGHTS,
   MAX_MATERIALS,
   MAX_PRIMITIVES,
   PRIM_STRIDE_BYTES,
   RENDER_SCALE_DEFAULT,
+  SAMPLE_CAP,
   WORKGROUP_SIZE,
 } from '../../math/constants';
 
@@ -58,6 +61,9 @@ export class Renderer {
   private internalHeight = 0;
   private frameIndex = 0;
   private uploadedSceneVersion = -1;
+  private lastCameraVersion = -1;
+  /** Samples accumulated in the current convergence run (PLAN.md §6.6). */
+  private samples = 0;
 
   readonly renderScale = RENDER_SCALE_DEFAULT;
 
@@ -65,6 +71,8 @@ export class Renderer {
   exposure = 1.0;
   /** Debug view: render world-space normals instead of shading (R2). */
   debugNormals = false;
+  /** Reflection bounce cap; performance mode lowers this (PLAN.md §6.8). */
+  maxBounces = MAX_BOUNCES_DEFAULT;
 
   constructor(
     private readonly dm: WebGPUDeviceManager,
@@ -121,6 +129,15 @@ export class Renderer {
 
   get frameCount(): number {
     return this.frameIndex;
+  }
+
+  get sampleCount(): number {
+    return this.samples;
+  }
+
+  /** True when accumulation is converged and the GPU is idle (§6.8). */
+  get accumulationPaused(): boolean {
+    return this.samples >= SAMPLE_CAP;
   }
 
   get internalResolution(): { width: number; height: number } {
@@ -197,13 +214,28 @@ export class Renderer {
     ];
     this.parity = 0;
     this.lastWritten = 1;
+    this.samples = 0;
   }
 
   renderFrame(camera: Camera, scene: Scene): void {
     if (!this.accumBindGroups || !this.blitBindGroups) return;
 
+    // Any change resets accumulation (PLAN.md §6.6: reset on camera/scene dirty).
+    const sceneDirty = scene.version !== this.uploadedSceneVersion;
+    const cameraDirty = camera.version !== this.lastCameraVersion;
+    if (sceneDirty || cameraDirty) {
+      this.samples = 0;
+      this.lastCameraVersion = camera.version;
+    }
+
+    // Converged and nothing changed: skip the frame entirely — the canvas
+    // retains its last presented image and the GPU idles (PLAN.md §6.8).
+    if (this.samples >= SAMPLE_CAP) {
+      return;
+    }
+
     // Upload scene data only when it changed (PLAN.md §10 dirty model).
-    if (scene.version !== this.uploadedSceneVersion) {
+    if (sceneDirty) {
       this.packer.packPrimitives(scene.objects);
       this.packer.packMaterials(scene.materials);
       this.packer.packLights(scene.lights);
@@ -239,11 +271,13 @@ export class Renderer {
     f32[16] = this.internalWidth;
     f32[17] = this.internalHeight;
     u32[18] = this.frameIndex;
-    u32[19] = 0; // sampleCount — accumulation arrives at M4
-    u32[20] = 0; // maxBounces — bounces arrive at M4
+    u32[19] = this.samples;
+    u32[20] = this.maxBounces;
     u32[21] = this.packer.primCount;
     u32[22] = this.packer.lightCount;
-    u32[23] = this.debugNormals ? FLAG_DEBUG_NORMALS : 0;
+    let flags = this.debugNormals ? FLAG_DEBUG_NORMALS : 0;
+    if (this.samples > 0) flags |= FLAG_ACCUMULATE; // sample 0 stays centered/unjittered
+    u32[23] = flags;
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformScratch);
 
     this.blitScratch[0] = this.exposure;
@@ -283,6 +317,7 @@ export class Renderer {
     this.lastWritten = 1 - this.parity;
     this.parity = 1 - this.parity;
     this.frameIndex += 1;
+    this.samples += 1;
   }
 
   /**

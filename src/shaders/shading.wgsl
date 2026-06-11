@@ -36,20 +36,27 @@ fn ambient_term(n: vec3f) -> vec3f {
   return mix(vec3f(0.018, 0.020, 0.026), vec3f(0.045, 0.048, 0.058), n.y * 0.5 + 0.5);
 }
 
-fn shade_hit(
-  ro: vec3f,
+// Local (non-recursive) shading at a hit point: ambient + Lambert + small
+// dielectric highlight + emissive. Metals get (1 - metallic) ≈ 0 diffuse —
+// their appearance comes from the bounce loop's real reflections (M4).
+// When `jitter` is set (accumulating), point lights with a radius are sampled
+// across their emitter sphere — soft shadows converge over frames (§6.6).
+fn shade_local(
+  p: vec3f,
+  n: vec3f,
   rd: vec3f,
-  h: HitInfo,
+  mat: Material,
   prim_count: u32,
   light_count: u32,
+  jitter: bool,
+  rng: ptr<function, u32>,
 ) -> vec3f {
-  let mat = materials[prims[h.prim_index].material_idx];
-  let p = ro + rd * h.t;
-  let n = h.normal;
   let albedo = mat.albedo.rgb;
   let roughness = mat.albedo.w;
+  let metallic = mat.params.x;
+  let diffuse_scale = 1.0 - metallic;
 
-  var color = albedo * ambient_term(n);
+  var color = albedo * ambient_term(n) * diffuse_scale;
 
   for (var li = 0u; li < light_count; li++) {
     let light = lights[li];
@@ -66,7 +73,11 @@ fn shade_hit(
       l_dist = T_MAX;
       atten = 1.0;
     } else {
-      let to_light = light.position.xyz - p;
+      var l_pos = light.position.xyz;
+      if (jitter && light.params.y > 0.0) {
+        l_pos += rand_in_sphere(rng) * light.params.y; // emitter-disc sampling
+      }
+      let to_light = l_pos - p;
       l_dist = length(to_light);
       l_dir = to_light / l_dist;
       atten = 1.0 / (1.0 + light.params.x * l_dist * l_dist);
@@ -84,12 +95,12 @@ fn shade_hit(
     }
 
     let radiance = light.color.rgb * atten;
-    color += albedo * ndotl * radiance;
+    color += albedo * ndotl * radiance * diffuse_scale;
 
     // Small Blinn-Phong highlight for dielectrics (§6.5: full microfacet
-    // specular is deliberately approximated; metals get real reflections in M4).
+    // specular is deliberately approximated; metals reflect for real instead).
     let h_vec = normalize(l_dir - rd);
-    let spec = pow(max(dot(n, h_vec), 0.0), 32.0) * (1.0 - roughness) * 0.35;
+    let spec = pow(max(dot(n, h_vec), 0.0), 32.0) * (1.0 - roughness) * 0.35 * diffuse_scale;
     color += spec * radiance;
   }
 
@@ -97,4 +108,11 @@ fn shade_hit(
 
   // Radiance clamp against fireflies/NaN amplification (PLAN.md §16 R5).
   return clamp(color, vec3f(0.0), vec3f(64.0));
+}
+
+// Schlick Fresnel approximation (PLAN.md §6.5):
+//   F = F0 + (1 - F0) * (1 - cosTheta)^5
+fn schlick_fresnel(f0: f32, cos_theta: f32) -> f32 {
+  let m = clamp(1.0 - cos_theta, 0.0, 1.0);
+  return f0 + (1.0 - f0) * m * m * m * m * m;
 }

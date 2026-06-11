@@ -49,8 +49,8 @@ describe('LevelLoader material resolution', () => {
 
   it('loads the dev scene with lights and validates it', () => {
     const { scene, camera } = loadLevel(devScene);
-    expect(scene.objects).toHaveLength(5);
-    expect(scene.lights).toHaveLength(2);
+    expect(scene.objects).toHaveLength(devScene.primitives.length);
+    expect(scene.lights).toHaveLength(devScene.lights?.length ?? 0);
     expect(scene.lights[1].vec.length()).toBeCloseTo(1, 6); // directional normalized
     expect(camera.distance).toBe(8);
   });

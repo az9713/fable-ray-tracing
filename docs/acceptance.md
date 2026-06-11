@@ -8,9 +8,9 @@ Ticked only with recorded evidence (worklog entry, screenshot, or test run).
 - [x] 3. `?selftest` prints `SELFTEST PASS`; `?parity` reports all intersection vectors PASS. *(M2: PARITY PASS 17/17 + SELFTEST PASS, docs/screenshots/m2-parity-selftest.png — re-verify after every intersect change)*
 
 ## Rendering
-- [ ] 4. Multi-bounce reflections: chrome spheres reflect the room; mirrors reflect mirrors at ≥2 bounce depth.
-- [ ] 5. Fresnel visible at glancing angles; materials clearly differentiated.
-- [ ] 6. Accumulation refines within ~1 s at rest, resets instantly on movement, no ghosting.
+- [x] 4. Multi-bounce reflections: chrome spheres reflect the room; mirrors reflect mirrors at ≥2 bounce depth. *(M4: docs/screenshots/m4-mirrors.png — chrome-in-mirror = 3-bounce chain)*
+- [x] 5. Fresnel visible at glancing angles; materials clearly differentiated. *(M4: floor reflections strengthen at grazing angles; matte/chrome/mirror/emissive all distinct)*
+- [x] 6. Accumulation refines within ~1 s at rest, resets instantly on movement, no ghosting. *(M4: measured — 256-sample cap + pause, reset-on-orbit confirmed live)*
 - [ ] 7. Beam renders as a glowing element, visible inside reflective surfaces.
 
 ## Gameplay

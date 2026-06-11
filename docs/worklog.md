@@ -109,3 +109,38 @@ dev scene got 5 materials (incl. emissive 'ember' sphere) + point/directional li
 rays for 2 lights × 5 primitives. No regression vs M2 (105 FPS), still 0 bounces.
 
 **Open issues:** none blocking Milestone 4.
+
+---
+
+## Milestone 4 — Mirror/reflection effect works (2026-06-10)
+
+**Built:** `rand.wgsl` — deterministic PCG-hash RNG seeded by (pixelIndex, sampleIndex);
+Whitted-style iterative bounce loop in `raytrace.wgsl` (no WGSL recursion — the loop
+carries origin/direction/throughput), continuation weighted by **Schlick Fresnel**
+`F = F0 + (1-F0)(1-cosθ)^5` with metals tinting reflections by albedo and a 0.01
+throughput early-exit; progressive accumulation `accum = (prev·n + sample)/(n+1)` with
+sub-pixel AA jitter, emitter-disc soft shadows (point light radius 0.35), and
+roughness-cone glossy jitter — all active only while accumulating, so moving frames are
+stable 1-sample Whitted. `shade_local` now scales diffuse by (1−metallic) — metals'
+appearance comes from real reflections. Renderer accumulation state machine: reset on
+camera/scene dirty, **pause at 256 samples by skipping the frame entirely** (canvas
+retains the last present, GPU idles). Dev scene: chrome sphere, two angled mirror quads
+(mirror-in-mirror), red clay + ember spheres, Fresnel floor.
+
+**Verified:**
+- Money shot (docs/screenshots/m4-mirrors.png): chrome sphere reflects the whole room
+  including the glowing ember sphere; left mirror reflects the chrome sphere which itself
+  contains reflections (≥3-bounce chain); soft shadows; faint Fresnel floor reflections.
+- Accumulation mechanics, measured live: converged to exactly 256 samples → frameCount
+  froze (GPU idle confirmed over 500 ms); orbit reset samples to 0 and resumed instantly;
+  no ghosting.
+- `npm test` 55/55 (one stale loader expectation made structural — counts now track the
+  level def); `?parity` PARITY PASS (17/17); `?selftest` SELFTEST PASS; console clean.
+
+**Performance (the M4 gate, measured on the Intel UHD — the weak GPU):**
+- **121 FPS at 1442×686 while continuously orbiting** (every frame a fresh 1-sample
+  3-bounce Whitted frame + shadow rays). Gate was ≥60 on the dev machine: passed with
+  2× headroom on the integrated GPU; the RTX 3050 will be far above.
+- Idle after convergence: 0 frames/s (paused) — free thermal/battery win.
+
+**Open issues:** none blocking Milestone 5.

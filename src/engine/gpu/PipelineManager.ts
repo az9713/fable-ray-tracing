@@ -1,6 +1,7 @@
 import type { ShaderManager } from './ShaderManager';
 import { ACCUM_FORMAT } from '../../math/constants';
 import { wgslConstants } from './wgslConstants';
+import randSrc from '../../shaders/rand.wgsl?raw';
 import intersectSrc from '../../shaders/intersect.wgsl?raw';
 import shadingSrc from '../../shaders/shading.wgsl?raw';
 import raytraceSrc from '../../shaders/raytrace.wgsl?raw';
@@ -66,11 +67,11 @@ export class PipelineManager {
       ],
     });
 
-    // WGSL has no #include: constants (generated from TS) + intersect +
-    // shading + raytrace are concatenated in declared order (PLAN.md §9).
+    // WGSL has no #include: constants (generated from TS) + rand + intersect
+    // + shading + raytrace are concatenated in declared order (PLAN.md §9).
     const raytraceModule = await shaders.createModule(
       'raytrace(composed)',
-      shaders.compose(wgslConstants(), intersectSrc, shadingSrc, raytraceSrc),
+      shaders.compose(wgslConstants(), randSrc, intersectSrc, shadingSrc, raytraceSrc),
     );
     const compute = device.createComputePipeline({
       label: 'raytrace-pipeline',

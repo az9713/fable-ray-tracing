@@ -55,6 +55,13 @@ export const LIGHT_STRIDE_BYTES = LIGHT_STRIDE_FLOATS * 4;
 
 /** FrameUniforms flag bits. */
 export const FLAG_DEBUG_NORMALS = 1;
+export const FLAG_ACCUMULATE = 2;
+
+/** Default reflection bounce cap for the visual tracer (PLAN.md §6.4). */
+export const MAX_BOUNCES_DEFAULT = 3;
+
+/** Accumulation stops (and the GPU idles) after this many samples (§6.6). */
+export const SAMPLE_CAP = 256;
 
 /** FrameUniforms size in bytes (PLAN.md §9): 4 × vec4 camera + 2 × 16 B. */
 export const FRAME_UNIFORMS_BYTES = 96;
