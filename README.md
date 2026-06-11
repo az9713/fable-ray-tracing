@@ -52,6 +52,69 @@ cost transparency — including a [token-economics reveal](docs/journey/03-token
 of what the "powerful but expensive" mode actually costs. Inspired by
 ["Anthropic's New Claude Fable 5 is Insanely Good at Coding"](https://www.youtube.com/watch?v=I3PYGi_tGy0&t=6s).
 
+## What it cost — token economics
+
+MirrorForge was built at Claude Fable 5's **`xhigh`** effort — the most capable,
+most expensive way to run it. Here is the honest bill. Full accounting and
+caveats in **[docs/journey/03-token-economics.md](docs/journey/03-token-economics.md)**.
+
+| Headline | Value |
+|---|---|
+| **The real bottleneck** | **Throughput, not dollars** — a rolling 5-hour usage cap, not an invoice |
+| Planning cost | An **entire 5-hour window driven to 100%** — before one line of code |
+| Heaviest phases | M1–M4, each **~20–42%** of a 5-hour window |
+| Cheapest phase | M7, **~7%** of a window |
+| Largest single turn | **42 min / 74k output tokens** (during M5) |
+| Whole-project estimate | **~5M – 14M tokens**, order of magnitude (derived — see below) |
+| Calendar span vs. work | **~26 hours elapsed** for **~2 hours of active agent work** — the rest was waiting for the cap to reset |
+
+Per-milestone usage, as the **observed 5-hour-window delta** (commit + the
+developer's live annotation):
+
+| Phase | Commit | 5h-window Δ | Annotation |
+|---|---|---|---|
+| Planning | *(pre-code)* | 69% → **100% cap** | hit the cap before code |
+| M1 | `bb5ae1f` | ~24 pts | *"42% in <30 min !! stop it"* |
+| M2 | `b4e7482` | ~27 pts | *"28% used for milestone 2"* |
+| M3 | `74bfbb1` | ~20 pts | *"58% for both milestone 2,3"* |
+| M4 | `1abd51e` | ~30–42 pts | *"61%→90%", "nothing like van zyls"* |
+| M5 | `9c4d359` | ~54 pts | the 42-min / 74k-token turn |
+| M6 | `cfc358f` | *(not cleanly read)* | largest commit (914 insertions) |
+| M7 | `043a4fa` | ~7 pts | *"18%"* |
+| M8 | `a42cf11` | ~25 pts | — |
+
+### How these numbers are arrived at
+
+Be skeptical of any token figure — including these. The Claude Code CLI does
+**not** expose a per-session or per-milestone token total. It only shows:
+
+1. **Rolling-window gauges** — `5h NN%` and `7d NN%`, the fraction of the Max
+   plan's rolling 5-hour / 7-day allowance consumed. This is the *lived* metric
+   the developer actually watched, and the table above reports it directly. **But
+   the 5-hour window resets** (it reset 4+ times across this 26-hour build), so
+   per-milestone deltas are meaningful only *within one window* and **cannot be
+   summed** into a project total.
+2. **Sporadic per-turn counters** — e.g. `(5m 33s · ↓ 14.0k tokens)`. That number
+   is **output tokens for one turn only**; it omits input, *thinking*, and
+   cache-read tokens, which dominate true cost at `xhigh`. So it's a **floor**,
+   not a total, and it only appeared on a dozen of the project's hundreds of turns.
+
+The whole-project **~5M–14M token** range is therefore an **estimate**, reached by
+making two independent methods agree:
+
+- **Bottom-up** — ~25 turns/milestone × ~4k output tokens × a **5–15× multiplier**
+  for the unshown thinking + input + cache ≈ **0.5M–1.5M tokens/milestone**, ×9
+  phases ≈ **5M–14M**.
+- **Top-down** — each milestone burned ~20–40% of a 5-hour window; back-solving
+  against the bottom-up figure implies **~2–5M tokens per full 5-hour window**.
+
+Both land in the same range — and that convergence is the only validation
+honestly available, because **the ~2–5M-tokens-per-window anchor is an assumption,
+not a published Anthropic number.** Change the anchor and every absolute figure
+rescales. The dollar cost was ~zero *only* because Fable 5 was promo-included in
+the Max plan during this window; after the promo, the same work bills against
+usage credits and the money story changes entirely.
+
 ## Architecture in one paragraph
 
 `Scene` is the single source of truth for geometry. The GPU tracer
