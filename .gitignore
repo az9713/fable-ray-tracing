@@ -4,3 +4,6 @@ dist/
 .DS_Store
 *.txt
 .claude/
+
+# Raw demo capture (20 MB); the compressed demo-compressed.mp4 (2.7 MB) is tracked.
+/demo.mp4
