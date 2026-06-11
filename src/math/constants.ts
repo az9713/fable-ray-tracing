@@ -53,9 +53,11 @@ export const MAX_LIGHTS = 8;
 export const LIGHT_STRIDE_FLOATS = 12;
 export const LIGHT_STRIDE_BYTES = LIGHT_STRIDE_FLOATS * 4;
 
-/** FrameUniforms flag bits. */
+/** FrameUniforms flag bits (injected into WGSL via wgslConstants()). */
 export const FLAG_DEBUG_NORMALS = 1;
 export const FLAG_ACCUMULATE = 2;
+/** Perf mode (§6.8): 1 shadow ray, no roughness jitter. */
+export const FLAG_PERF_MODE = 4;
 
 /** Default reflection bounce cap for the visual tracer (PLAN.md §6.4). */
 export const MAX_BOUNCES_DEFAULT = 3;
@@ -92,6 +94,17 @@ export const DOOR_SLIDE_EXTRA = 0.2;
 
 /** Slow cinematic auto-orbit during the win state (deg/s, PLAN.md §7). */
 export const AUTO_ORBIT_DEG_PER_S = 5;
+
+/** Performance mode knobs (PLAN.md §6.8: scale 0.5, 2 bounces, 1 shadow ray). */
+export const PERF_RENDER_SCALE = 0.5;
+export const PERF_MAX_BOUNCES = 2;
+
+/** FPS watchdog (§6.8): below this rolling average for this long ⇒ suggest. */
+export const WATCHDOG_FPS_THRESHOLD = 50;
+export const WATCHDOG_WINDOW_MS = 3000;
+
+/** PerformanceMonitor rolling window size (frames). */
+export const PERF_WINDOW_FRAMES = 60;
 
 /** Accumulation stops (and the GPU idles) after this many samples (§6.6). */
 export const SAMPLE_CAP = 256;

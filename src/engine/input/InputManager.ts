@@ -12,6 +12,10 @@ export interface InputHandlers {
   rotate(steps: number): void;
   /** Reset the level (R, PLAN.md §7). */
   reset(): void;
+  /** Toggle the debug overlay (backtick, PLAN.md §8). */
+  toggleOverlay(): void;
+  /** Toggle performance mode (P, PLAN.md §6.8). */
+  togglePerfMode(): void;
 }
 
 /** A press that travels less than this (px, Manhattan) is a click, not a drag. */
@@ -80,6 +84,12 @@ export class InputManager {
         break;
       case 'KeyR':
         this.handlers.reset();
+        break;
+      case 'Backquote':
+        this.handlers.toggleOverlay();
+        break;
+      case 'KeyP':
+        this.handlers.togglePerfMode();
         break;
     }
   };

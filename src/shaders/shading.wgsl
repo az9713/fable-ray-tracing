@@ -63,7 +63,14 @@ fn shade_local(
 
   var color = albedo * ambient_term(n) * diffuse_scale;
 
-  for (var li = 0u; li < light_count; li++) {
+  // Perf mode (§6.8 ladder ③): 1 shadow ray — only the first light shades.
+  // (frame is declared in raytrace.wgsl; module-scope refs are order-free.)
+  var lc = light_count;
+  if ((frame.flags & FLAG_PERF_MODE) != 0u) {
+    lc = min(light_count, 1u);
+  }
+
+  for (var li = 0u; li < lc; li++) {
     let light = lights[li];
     if (light.params.z < 0.5) {
       continue;

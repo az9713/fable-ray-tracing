@@ -7,6 +7,7 @@ import {
   ACCUM_FORMAT,
   FLAG_ACCUMULATE,
   FLAG_DEBUG_NORMALS,
+  FLAG_PERF_MODE,
   FRAME_UNIFORMS_BYTES,
   LIGHT_STRIDE_BYTES,
   MAT_STRIDE_BYTES,
@@ -14,6 +15,8 @@ import {
   MAX_LIGHTS,
   MAX_MATERIALS,
   MAX_PRIMITIVES,
+  PERF_MAX_BOUNCES,
+  PERF_RENDER_SCALE,
   PRIM_STRIDE_BYTES,
   RENDER_SCALE_DEFAULT,
   SAMPLE_CAP,
@@ -65,7 +68,10 @@ export class Renderer {
   /** Samples accumulated in the current convergence run (PLAN.md §6.6). */
   private samples = 0;
 
-  readonly renderScale = RENDER_SCALE_DEFAULT;
+  private scale = RENDER_SCALE_DEFAULT;
+  private canvasWidth = 0;
+  private canvasHeight = 0;
+  private perfMode = false;
 
   /** Tonemap exposure (linear multiplier ahead of Reinhard). */
   exposure = 1.0;
@@ -144,10 +150,37 @@ export class Renderer {
     return { width: this.internalWidth, height: this.internalHeight };
   }
 
-  /** Recreates internal render targets; called on boot and window resize. */
+  get renderScale(): number {
+    return this.scale;
+  }
+
+  get performanceMode(): boolean {
+    return this.perfMode;
+  }
+
+  /**
+   * Performance mode (PLAN.md §6.8): scale 0.5, 2 bounces, 1 shadow ray,
+   * no roughness jitter. Off restores the standard knobs.
+   */
+  setPerformanceMode(on: boolean): void {
+    if (on === this.perfMode) return;
+    this.perfMode = on;
+    this.maxBounces = on ? PERF_MAX_BOUNCES : MAX_BOUNCES_DEFAULT;
+    this.setRenderScale(on ? PERF_RENDER_SCALE : RENDER_SCALE_DEFAULT);
+  }
+
+  /** The #1 knob (§6.8): cost is linear in pixel count. Recreates targets. */
+  setRenderScale(scale: number): void {
+    this.scale = scale;
+    if (this.canvasWidth > 0) this.setSize(this.canvasWidth, this.canvasHeight);
+  }
+
+  /** Recreates internal render targets; called on boot, resize, scale change. */
   setSize(canvasWidth: number, canvasHeight: number): void {
-    const w = Math.max(1, Math.floor(canvasWidth * this.renderScale));
-    const h = Math.max(1, Math.floor(canvasHeight * this.renderScale));
+    this.canvasWidth = canvasWidth;
+    this.canvasHeight = canvasHeight;
+    const w = Math.max(1, Math.floor(canvasWidth * this.scale));
+    const h = Math.max(1, Math.floor(canvasHeight * this.scale));
     if (w === this.internalWidth && h === this.internalHeight) return;
     this.internalWidth = w;
     this.internalHeight = h;
@@ -277,6 +310,7 @@ export class Renderer {
     u32[22] = this.packer.lightCount;
     let flags = this.debugNormals ? FLAG_DEBUG_NORMALS : 0;
     if (this.samples > 0) flags |= FLAG_ACCUMULATE; // sample 0 stays centered/unjittered
+    if (this.perfMode) flags |= FLAG_PERF_MODE;
     u32[23] = flags;
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformScratch);
 

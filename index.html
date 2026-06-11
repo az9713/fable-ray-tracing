@@ -85,6 +85,44 @@
         color: #8a929d;
         letter-spacing: 0.04em;
       }
+      .debug-overlay {
+        display: none;
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        min-width: 230px;
+        padding: 10px 14px;
+        background: rgba(10, 11, 13, 0.88);
+        border: 1px solid #2c313a;
+        border-radius: 6px;
+        font-family: ui-monospace, Consolas, monospace;
+        font-size: 12px;
+        line-height: 1.7;
+      }
+      .debug-overlay.debug-visible {
+        display: block;
+      }
+      .debug-overlay .debug-label {
+        display: inline-block;
+        width: 90px;
+        color: #6b7280;
+      }
+      .debug-overlay .debug-warn {
+        color: #f0a35e;
+      }
+      .hud-toast {
+        position: absolute;
+        bottom: 48px;
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 8px 18px;
+        background: rgba(28, 22, 14, 0.92);
+        border: 1px solid #6b4a26;
+        border-radius: 6px;
+        color: #f0c08e;
+        font-size: 13px;
+        letter-spacing: 0.03em;
+      }
       .selftest {
         position: absolute;
         top: 12px;

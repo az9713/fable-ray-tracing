@@ -1,4 +1,6 @@
+import { DebugOverlay } from './engine/debug/DebugOverlay';
 import { runParityHarness } from './engine/debug/ParityHarness';
+import { PerformanceMonitor } from './engine/debug/PerformanceMonitor';
 import { GameLoop } from './engine/GameLoop';
 import { GameState, type GamePhase } from './engine/GameState';
 import { PipelineManager } from './engine/gpu/PipelineManager';
@@ -201,7 +203,20 @@ async function boot(): Promise<void> {
     reset: () => {
       if (state.phase === 'playing' || state.phase === 'solved') restart();
     },
+    toggleOverlay: () => overlay.toggle(),
+    togglePerfMode: () => renderer.setPerformanceMode(!renderer.performanceMode),
   });
+
+  // Observability (PLAN.md §13 M7): rolling stats, overlay, FPS watchdog.
+  const monitor = new PerformanceMonitor();
+  const overlay = new DebugOverlay(
+    document.getElementById('hud') as HTMLElement,
+    dm.adapterName,
+    renderer,
+    scene,
+    monitor,
+    () => lastBeam,
+  );
 
   const applySize = (): void => {
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
@@ -228,6 +243,15 @@ async function boot(): Promise<void> {
       winSeq?.update(dtMs);
     }
     renderer.renderFrame(camera, scene);
+    // Watchdog suggests; the player decides (§6.8). Paused frames are skipped
+    // renders at full rAF cadence — never a false low-FPS signal.
+    const suggest = renderer.accumulationPaused
+      ? false
+      : monitor.sample(dtMs, performance.now());
+    if (suggest && !renderer.performanceMode) {
+      hud.toast('Performance is low — press P for performance mode');
+    }
+    overlay.update(dtMs);
   });
   loop.start();
 

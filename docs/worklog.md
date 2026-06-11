@@ -251,3 +251,48 @@ margin.
 **Open issues:** none blocking Milestone 7. M8 art-pass candidates: exterior wall
 faces read flat from outside; receiver pilot glow could be slightly stronger for the
 10-second goal read.
+
+---
+
+## Milestone 7 — Debug overlay and performance mode (2026-06-11)
+
+**Built:** `PerformanceMonitor` (preallocated Float64Array ring, running-sum rolling
+fps/frame-ms, §6.8 FPS watchdog: <50 fps rolling average sustained 3 s ⇒ fires ONCE —
+a suggestion, never an auto-switch); `DebugOverlay` (DOM, backtick toggle, 4 Hz
+refresh only while visible: adapter name — warn-highlighted when Intel, the R1
+dual-GPU tripwire — fps/'paused', frame ms (CPU), samples + converged tag, internal
+res @ scale, bounce cap, prim count, beam termination + bounces, perf-mode state);
+perf-mode plumbing: `P` toggles `Renderer.setPerformanceMode` — renderScale 0.75→0.5
+(targets recreated), maxBounces 3→2, FLAG_PERF_MODE uniform bit gates the WGSL to 1
+shadow ray (light loop capped) and no roughness jitter; flag bits now injected into
+WGSL from constants.ts via wgslConstants() (replacing the M4-era 1u/2u literals — one
+source of truth); watchdog toast via `HUD.toast`; watchdog skips paused frames (a
+converged pause renders nothing at full rAF cadence — never a false low-FPS signal).
+
+**Decision:** GPU timestamp-query path SKIPPED (plan lists it as optional): it would
+add readback machinery against the zero-readback rule for a number the two knobs
+don't need; overlay labels frame ms as CPU-timed. Revisit only with a measurement
+that demands it.
+
+**Verified:**
+- `npm test`: 102/102 (PerformanceMonitor suite: rolling math, warm-up silence,
+  fires-exactly-once, threshold re-arm).
+- Browser (foreground tab): SELFTEST PASS, PARITY PASS 23/23 (shading/raytrace WGSL
+  changed; intersect untouched), console zero errors/warnings.
+- Overlay live via real Backquote keypath; all 9 rows sane vs measurements
+  (docs/screenshots/m7-overlay-perfmode.png: adapter intel·gen-12lp in warn orange,
+  fps 'paused', samples '256 (converged)', 962×457 @ 0.5, bounces 2, perf ON).
+- Perf mode via real P keypath, measured while orbiting (rAF, foreground):
+  **standard 42 fps → perf 93 fps** (2.2×); internal res 1443×686 → 962×457; restore
+  to standard knobs verified. Integrated-GPU floor: 93 ≫ 30 required.
+- Heap-flat (steady-state idle, converged+paused, overlay hidden, 45 s):
+  2.79→3.25 MB then minor GC to **2.56 MB (below start)** — net −0.08 MB retained,
+  no sawtooth. Allocation-flat confirmed.
+- Occluded-window note (M6 finding, again): a buried automation tab rAF-throttles to
+  ~1 fps; the overlay correctly *reports* it (fps 1 / 795 ms) — observability working.
+
+**Performance:** standard mode 42 fps orbiting in the measurement tab (3 duplicate
+app tabs were sharing the UHD; the clean M6 number was 59.8). Perf mode 93 fps.
+No regression in standard-mode work per pixel — M7 adds no shading cost.
+
+**Open issues:** none blocking Milestone 8.

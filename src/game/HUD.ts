@@ -61,4 +61,13 @@ export class HUD {
     this.winStats.textContent = `Solved in ${secs}s · ${bounces} bounce${bounces === 1 ? '' : 's'}`;
     this.root.append(this.win);
   }
+
+  /** Transient toast (FPS watchdog suggestion, PLAN.md §6.8). */
+  toast(message: string, durationMs = 6000): void {
+    const el = document.createElement('div');
+    el.className = 'hud-toast';
+    el.textContent = message;
+    this.root.append(el);
+    setTimeout(() => el.remove(), durationMs);
+  }
 }

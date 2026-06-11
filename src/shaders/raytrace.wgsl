@@ -55,7 +55,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
 
-  let accumulate = (frame.flags & 2u) != 0u;
+  let accumulate = (frame.flags & FLAG_ACCUMULATE) != 0u;
+  let perf_mode = (frame.flags & FLAG_PERF_MODE) != 0u;
   let pixel_idx = gid.y * dims.x + gid.x;
   var rng = rand_init(pixel_idx, frame.sample_count);
 
@@ -78,7 +79,7 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
       break;
     }
 
-    if ((frame.flags & 1u) != 0u) {
+    if ((frame.flags & FLAG_DEBUG_NORMALS) != 0u) {
       color = hit.normal * 0.5 + vec3f(0.5); // debug: primary-hit normals
       break;
     }
@@ -109,7 +110,8 @@ fn main(@builtin(global_invocation_id) gid: vec3u) {
 
     var r = reflect_dir(rd, n);
     let roughness = mat.albedo.w;
-    if (accumulate && roughness > 0.0) {
+    // Perf mode skips roughness jitter (PLAN.md §6.8 fallback ladder ③).
+    if (accumulate && !perf_mode && roughness > 0.0) {
       // Glossy: perturb R inside a roughness cone; converges to brushed
       // metal over accumulation (§6.5). Reject below-horizon perturbations.
       let cone = roughness * roughness * 0.5;
