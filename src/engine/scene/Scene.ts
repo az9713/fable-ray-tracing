@@ -1,5 +1,6 @@
 import {
   BEAM_RADIUS,
+  HOTSPOT_RADIUS,
   MAX_BEAM_CAPSULES,
   MIRROR_DETENT_DEG,
   MIRROR_LERP_RATE,
@@ -107,9 +108,15 @@ export class Scene {
    * Replace the beam capsules with fresh segments from the simulator.
    * Beam objects always live at the array tail, so non-beam object indices
    * (which MirrorState and picking rely on) are never disturbed.
+   * `hotspot` adds a stubby fat capsule at an absorbed beam's death point
+   * (PLAN.md §7 hit hot-spot) — capsule kind keeps it out of gameplay,
+   * shadows, and picking automatically.
    */
-  setBeam(segments: ReadonlyArray<{ a: Vec3; b: Vec3 }>): void {
-    if (segments.length > MAX_BEAM_CAPSULES) {
+  setBeam(
+    segments: ReadonlyArray<{ a: Vec3; b: Vec3 }>,
+    hotspot: { a: Vec3; b: Vec3 } | null = null,
+  ): void {
+    if (segments.length + (hotspot ? 1 : 0) > MAX_BEAM_CAPSULES) {
       throw new Error(`Scene: ${segments.length} beam segments exceeds cap ${MAX_BEAM_CAPSULES}`);
     }
     let i = this.objects.length;
@@ -118,6 +125,13 @@ export class Scene {
     for (const s of segments) {
       this.objects.push({
         prim: { kind: 'capsule', a: s.a.clone(), b: s.b.clone(), radius: BEAM_RADIUS },
+        materialIdx: this.beamMaterialIdx,
+        role: 'beam',
+      });
+    }
+    if (hotspot) {
+      this.objects.push({
+        prim: { kind: 'capsule', a: hotspot.a.clone(), b: hotspot.b.clone(), radius: HOTSPOT_RADIUS },
         materialIdx: this.beamMaterialIdx,
         role: 'beam',
       });

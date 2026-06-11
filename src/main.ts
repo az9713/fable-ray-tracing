@@ -12,12 +12,18 @@ import { pickObject } from './engine/input/Picking';
 import type { Camera } from './engine/scene/Camera';
 import { loadLevel } from './engine/scene/LevelLoader';
 import type { Scene } from './engine/scene/Scene';
+import type { Vec3 } from './math/Vec3';
+import { AudioCues } from './game/AudioCues';
 import { traceBeam, type BeamResult } from './game/BeamSimulator';
 import { HUD } from './game/HUD';
 import { chamber01 } from './game/levels/chamber01';
 import { PuzzleSystem } from './game/PuzzleSystem';
 import { WinSequence } from './game/WinSequence';
-import { MAX_DPR } from './math/constants';
+import {
+  HOTSPOT_LENGTH,
+  MAX_DPR,
+  NEAR_MISS_DISTANCE,
+} from './math/constants';
 
 interface DevHandle {
   renderer: Renderer;
@@ -130,12 +136,54 @@ async function boot(): Promise<void> {
   const renderer = new Renderer(dm, pipelines);
   const { scene, camera, emitter, game } = loadLevel(chamber01);
 
+  // Procedural audio (decision log M8): lazy ctx on first gesture, no assets.
+  const audio = new AudioCues();
+  const onGesture = (): void => audio.ensure();
+  window.addEventListener('pointerdown', onGesture);
+  window.addEventListener('keydown', onGesture);
+
+  // Near-miss feedback (§7): receiver flickers when the beam dies close by.
+  const receiverPrim =
+    game?.receiverIndex !== undefined ? scene.objects[game.receiverIndex].prim : null;
+  const receiverMatIdx =
+    game?.receiverIndex !== undefined ? scene.objects[game.receiverIndex].materialIdx : null;
+  const receiverDarkEmissive =
+    receiverMatIdx !== null ? scene.materials[receiverMatIdx].emissiveStrength : 0;
+  let nearMiss = false;
+
   // Gameplay beam (PLAN.md §6.7): re-trace only on invalidation, never per frame.
   let lastBeam: BeamResult | null = null;
   const retraceBeam = (): void => {
     if (!emitter) return;
     lastBeam = traceBeam(scene, emitter, game?.rules.maxBeamBounces);
-    scene.setBeam(lastBeam.segments);
+
+    // Hit hot-spot (§7): a fat glow stub along the terminal surface normal.
+    let hotspot: { a: Vec3; b: Vec3 } | null = null;
+    if (lastBeam.terminationReason === 'absorbed' && lastBeam.endNormal) {
+      const end = lastBeam.segments[lastBeam.segments.length - 1].b;
+      hotspot = {
+        a: end.addScaled(lastBeam.endNormal, 0.005),
+        b: end.addScaled(lastBeam.endNormal, 0.005 + HOTSPOT_LENGTH),
+      };
+    }
+    scene.setBeam(lastBeam.segments, hotspot);
+
+    // Near-miss: terminal point within 1 m of the receiver SURFACE (§7).
+    const wasNearMiss = nearMiss;
+    nearMiss = false;
+    if (!lastBeam.hitReceiver && receiverPrim?.kind === 'sphere') {
+      const end = lastBeam.segments[lastBeam.segments.length - 1].b;
+      nearMiss = end.distanceTo(receiverPrim.center) - receiverPrim.radius < NEAR_MISS_DISTANCE;
+    }
+    if (wasNearMiss && !nearMiss && receiverMatIdx !== null) {
+      scene.materials[receiverMatIdx].emissiveStrength = receiverDarkEmissive;
+      scene.markDirty();
+    }
+
+    // Beam hum gain follows total beam length (§7) — event-driven, like the sim.
+    let length = 0;
+    for (const s of lastBeam.segments) length += s.b.distanceTo(s.a);
+    audio.setBeamLength(length);
   };
   retraceBeam();
 
@@ -174,6 +222,7 @@ async function boot(): Promise<void> {
     if (scene.selectedMirror === null) return;
     if (!scene.mirrors[scene.selectedMirror].rotatable) return;
     scene.rotateMirror(scene.selectedMirror, steps);
+    audio.detentClick();
     retraceBeam();
   };
 
@@ -205,6 +254,8 @@ async function boot(): Promise<void> {
     },
     toggleOverlay: () => overlay.toggle(),
     togglePerfMode: () => renderer.setPerformanceMode(!renderer.performanceMode),
+    toggleBloom: () => renderer.setBloomEnabled(!renderer.bloomEnabled),
+    toggleMute: () => hud.setMuted(audio.toggleMute()),
   });
 
   // Observability (PLAN.md §13 M7): rolling stats, overlay, FPS watchdog.
@@ -238,6 +289,13 @@ async function boot(): Promise<void> {
       if (won && state.transition('solved')) {
         hud.showWin(performance.now() - playStartedAt, lastBeam?.bounces ?? 0);
         winSeq?.start();
+        audio.winChime();
+      }
+      // Near-miss flicker (§7): warmer/colder steering without any UI.
+      if (nearMiss && receiverMatIdx !== null) {
+        const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
+        scene.materials[receiverMatIdx].emissiveStrength = receiverDarkEmissive + 0.6 * pulse;
+        scene.markDirty();
       }
     } else if (state.phase === 'solved') {
       winSeq?.update(dtMs);
@@ -254,6 +312,9 @@ async function boot(): Promise<void> {
     overlay.update(dtMs);
   });
   loop.start();
+
+  // Boot fade-in (M8): the canvas eases in once the first frame is queued.
+  requestAnimationFrame(() => canvas.classList.add('ready'));
 
   if (params.has('selftest')) {
     void runSelftest(renderer, () => lastBeam);

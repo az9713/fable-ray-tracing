@@ -45,6 +45,7 @@ export class DebugOverlay {
       'prims',
       'beam',
       'perf mode',
+      'bloom',
     ]) {
       const row = document.createElement('div');
       const label = document.createElement('span');
@@ -98,5 +99,13 @@ export class DebugOverlay {
     set('prims', String(this.scene.objects.length));
     set('beam', b ? `${b.terminationReason} · ${b.bounces} bounce${b.bounces === 1 ? '' : 's'}` : '—');
     set('perf mode', this.renderer.performanceMode ? 'ON (P)' : 'off (P)');
+    set(
+      'bloom',
+      this.renderer.performanceMode
+        ? 'off (perf mode)'
+        : this.renderer.bloomEnabled
+          ? 'on (B)'
+          : 'off (B)',
+    );
   }
 }

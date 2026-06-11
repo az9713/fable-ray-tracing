@@ -30,6 +30,8 @@ export interface BeamResult {
   hitReceiver: boolean;
   bounces: number;
   terminationReason: BeamTermination;
+  /** Surface normal at the terminal hit (hot-spot placement); null if escaped. */
+  endNormal: Vec3 | null;
 }
 
 export interface Emitter {
@@ -78,6 +80,7 @@ export function traceBeam(
   let hitReceiver = false;
   let bounces = 0;
   let reason: BeamTermination = 'maxBounces';
+  let endNormal: Vec3 | null = null;
 
   // Each iteration traces one segment; ≤ maxBounces reflections ⇒ ≤ maxBounces+1 segments.
   for (let seg = 0; seg <= maxBounces; seg++) {
@@ -93,14 +96,17 @@ export function traceBeam(
     if (role === 'receiver') {
       hitReceiver = true;
       reason = 'receiver';
+      endNormal = found.hit.normal;
       break;
     }
     if (role !== 'mirror') {
       reason = 'absorbed';
+      endNormal = found.hit.normal;
       break;
     }
     if (seg === maxBounces) {
       reason = 'maxBounces';
+      endNormal = found.hit.normal;
       break;
     }
     // Mirror: R = D − 2·dot(D,N)·N, origin nudged off the surface (§6.3/§6.4).
@@ -109,5 +115,5 @@ export function traceBeam(
     origin = found.hit.point.addScaled(found.hit.normal, EPS);
   }
 
-  return { segments, hitReceiver, bounces, terminationReason: reason };
+  return { segments, hitReceiver, bounces, terminationReason: reason, endNormal };
 }

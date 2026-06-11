@@ -5,6 +5,8 @@ import type { Camera } from '../scene/Camera';
 import type { Scene } from '../scene/Scene';
 import {
   ACCUM_FORMAT,
+  BLOOM_SCALE_DIV,
+  BLOOM_STRENGTH,
   FLAG_ACCUMULATE,
   FLAG_DEBUG_NORMALS,
   FLAG_PERF_MODE,
@@ -56,6 +58,13 @@ export class Renderer {
   private accumTextures: [GPUTexture, GPUTexture] | null = null;
   private accumBindGroups: [GPUBindGroup, GPUBindGroup] | null = null;
   private blitBindGroups: [GPUBindGroup, GPUBindGroup] | null = null;
+  private bloomTextures: [GPUTexture, GPUTexture] | null = null;
+  /** Per accum parity: bright-pass reads the freshly written accum texture. */
+  private bloomBrightBindGroups: [GPUBindGroup, GPUBindGroup] | null = null;
+  private bloomBlurHBindGroup: GPUBindGroup | null = null;
+  private bloomBlurVBindGroup: GPUBindGroup | null = null;
+  private bloomWidth = 0;
+  private bloomHeight = 0;
 
   /** parity p: compute reads tex[p], writes tex[1-p]; blit samples tex[1-p]. */
   private parity = 0;
@@ -75,6 +84,8 @@ export class Renderer {
 
   /** Tonemap exposure (linear multiplier ahead of Reinhard). */
   exposure = 1.0;
+  /** Bloom toggle (B); perf mode force-disables the chain (§6.8 ladder ③). */
+  bloomEnabled = true;
   /** Debug view: render world-space normals instead of shading (R2). */
   debugNormals = false;
   /** Reflection bounce cap; performance mode lowers this (PLAN.md §6.8). */
@@ -169,6 +180,13 @@ export class Renderer {
     this.setRenderScale(on ? PERF_RENDER_SCALE : RENDER_SCALE_DEFAULT);
   }
 
+  /** Toggle bloom; restarts accumulation so the change shows while paused. */
+  setBloomEnabled(on: boolean): void {
+    if (on === this.bloomEnabled) return;
+    this.bloomEnabled = on;
+    this.samples = 0;
+  }
+
   /** The #1 knob (§6.8): cost is linear in pixel count. Recreates targets. */
   setRenderScale(scale: number): void {
     this.scale = scale;
@@ -191,10 +209,13 @@ export class Renderer {
     if (this.accumTextures) {
       for (const tex of this.accumTextures) tex.destroy();
     }
-    const make = (label: string): GPUTexture =>
+    if (this.bloomTextures) {
+      for (const tex of this.bloomTextures) tex.destroy();
+    }
+    const make = (label: string, w = this.internalWidth, h = this.internalHeight): GPUTexture =>
       this.device.createTexture({
         label,
-        size: { width: this.internalWidth, height: this.internalHeight },
+        size: { width: w, height: h },
         format: ACCUM_FORMAT,
         usage:
           GPUTextureUsage.TEXTURE_BINDING |
@@ -206,6 +227,31 @@ export class Renderer {
     this.accumTextures = [texA, texB];
     const viewA = texA.createView({ label: 'accum-a-view' });
     const viewB = texB.createView({ label: 'accum-b-view' });
+
+    // Quarter-res bloom chain targets (PLAN.md §9, M8).
+    this.bloomWidth = Math.max(1, Math.floor(this.internalWidth / BLOOM_SCALE_DIV));
+    this.bloomHeight = Math.max(1, Math.floor(this.internalHeight / BLOOM_SCALE_DIV));
+    const bloomA = make('bloom-a', this.bloomWidth, this.bloomHeight);
+    const bloomB = make('bloom-b', this.bloomWidth, this.bloomHeight);
+    this.bloomTextures = [bloomA, bloomB];
+    const bloomViewA = bloomA.createView({ label: 'bloom-a-view' });
+    const bloomViewB = bloomB.createView({ label: 'bloom-b-view' });
+    const bloomBG = (label: string, src: GPUTextureView, dst: GPUTextureView): GPUBindGroup =>
+      this.device.createBindGroup({
+        label,
+        layout: this.pipelines.bloomBGL,
+        entries: [
+          { binding: 0, resource: src },
+          { binding: 1, resource: dst },
+        ],
+      });
+    // Bright-pass source = the accum texture written this frame (per parity).
+    this.bloomBrightBindGroups = [
+      bloomBG('bloom-bright-parity0', viewB, bloomViewA),
+      bloomBG('bloom-bright-parity1', viewA, bloomViewA),
+    ];
+    this.bloomBlurHBindGroup = bloomBG('bloom-blur-h', bloomViewA, bloomViewB);
+    this.bloomBlurVBindGroup = bloomBG('bloom-blur-v', bloomViewB, bloomViewA);
 
     this.accumBindGroups = [
       this.device.createBindGroup({
@@ -233,6 +279,7 @@ export class Renderer {
           { binding: 0, resource: viewB },
           { binding: 1, resource: this.sampler },
           { binding: 2, resource: { buffer: this.blitUniformBuffer } },
+          { binding: 3, resource: bloomViewA },
         ],
       }),
       this.device.createBindGroup({
@@ -242,6 +289,7 @@ export class Renderer {
           { binding: 0, resource: viewA },
           { binding: 1, resource: this.sampler },
           { binding: 2, resource: { buffer: this.blitUniformBuffer } },
+          { binding: 3, resource: bloomViewA },
         ],
       }),
     ];
@@ -314,7 +362,11 @@ export class Renderer {
     u32[23] = flags;
     this.device.queue.writeBuffer(this.uniformBuffer, 0, this.uniformScratch);
 
+    // Bloom is skipped entirely when off or in perf mode (§6.8 ladder ③);
+    // strength 0 also zeroes the (stale) bloom texture in the composite.
+    const bloomActive = this.bloomEnabled && !this.perfMode;
     this.blitScratch[0] = this.exposure;
+    this.blitScratch[1] = bloomActive ? BLOOM_STRENGTH : 0;
     this.device.queue.writeBuffer(this.blitUniformBuffer, 0, this.blitScratch);
 
     const encoder = this.device.createCommandEncoder({ label: 'frame-encoder' });
@@ -329,6 +381,22 @@ export class Renderer {
       Math.ceil(this.internalHeight / WORKGROUP_SIZE),
     );
     computePass.end();
+
+    if (bloomActive && this.bloomBrightBindGroups) {
+      const gx = Math.ceil(this.bloomWidth / WORKGROUP_SIZE);
+      const gy = Math.ceil(this.bloomHeight / WORKGROUP_SIZE);
+      const bloomPass = encoder.beginComputePass({ label: 'bloom-chain' });
+      bloomPass.setPipeline(this.pipelines.bloomBright);
+      bloomPass.setBindGroup(0, this.bloomBrightBindGroups[this.parity]);
+      bloomPass.dispatchWorkgroups(gx, gy);
+      bloomPass.setPipeline(this.pipelines.bloomBlurH);
+      bloomPass.setBindGroup(0, this.bloomBlurHBindGroup as GPUBindGroup);
+      bloomPass.dispatchWorkgroups(gx, gy);
+      bloomPass.setPipeline(this.pipelines.bloomBlurV);
+      bloomPass.setBindGroup(0, this.bloomBlurVBindGroup as GPUBindGroup);
+      bloomPass.dispatchWorkgroups(gx, gy);
+      bloomPass.end();
+    }
 
     const renderPass = encoder.beginRenderPass({
       label: 'blit-pass',

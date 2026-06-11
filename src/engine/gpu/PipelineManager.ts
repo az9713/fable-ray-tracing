@@ -5,6 +5,7 @@ import randSrc from '../../shaders/rand.wgsl?raw';
 import intersectSrc from '../../shaders/intersect.wgsl?raw';
 import shadingSrc from '../../shaders/shading.wgsl?raw';
 import raytraceSrc from '../../shaders/raytrace.wgsl?raw';
+import bloomSrc from '../../shaders/bloom.wgsl?raw';
 import blitSrc from '../../shaders/blit.wgsl?raw';
 
 /**
@@ -18,10 +19,14 @@ import blitSrc from '../../shaders/blit.wgsl?raw';
 export interface Pipelines {
   compute: GPUComputePipeline;
   blit: GPURenderPipeline;
+  bloomBright: GPUComputePipeline;
+  bloomBlurH: GPUComputePipeline;
+  bloomBlurV: GPUComputePipeline;
   frameBGL: GPUBindGroupLayout;
   sceneBGL: GPUBindGroupLayout;
   accumBGL: GPUBindGroupLayout;
   blitBGL: GPUBindGroupLayout;
+  bloomBGL: GPUBindGroupLayout;
 }
 
 export class PipelineManager {
@@ -64,6 +69,20 @@ export class PipelineManager {
         { binding: 0, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
         { binding: 1, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
         { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+        { binding: 3, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+      ],
+    });
+
+    // Bloom passes share one shape: sampled source + storage destination.
+    const bloomBGL = device.createBindGroupLayout({
+      label: 'bloom-bgl',
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, texture: { sampleType: 'float' } },
+        {
+          binding: 1,
+          visibility: GPUShaderStage.COMPUTE,
+          storageTexture: { access: 'write-only', format: ACCUM_FORMAT },
+        },
       ],
     });
 
@@ -82,6 +101,24 @@ export class PipelineManager {
       compute: { module: raytraceModule, entryPoint: 'main' },
     });
 
+    const bloomModule = await shaders.createModule(
+      'bloom(composed)',
+      shaders.compose(wgslConstants(), bloomSrc),
+    );
+    const bloomLayout = device.createPipelineLayout({
+      label: 'bloom-layout',
+      bindGroupLayouts: [bloomBGL],
+    });
+    const bloomPipeline = (entryPoint: string): GPUComputePipeline =>
+      device.createComputePipeline({
+        label: `bloom-${entryPoint}`,
+        layout: bloomLayout,
+        compute: { module: bloomModule, entryPoint },
+      });
+    const bloomBright = bloomPipeline('bright_pass');
+    const bloomBlurH = bloomPipeline('blur_h');
+    const bloomBlurV = bloomPipeline('blur_v');
+
     const blitModule = await shaders.createModule('blit.wgsl', blitSrc);
     const blit = device.createRenderPipeline({
       label: 'blit-pipeline',
@@ -94,6 +131,17 @@ export class PipelineManager {
       primitive: { topology: 'triangle-list' },
     });
 
-    return { compute, blit, frameBGL, sceneBGL, accumBGL, blitBGL };
+    return {
+      compute,
+      blit,
+      bloomBright,
+      bloomBlurH,
+      bloomBlurV,
+      frameBGL,
+      sceneBGL,
+      accumBGL,
+      blitBGL,
+      bloomBGL,
+    };
   }
 }

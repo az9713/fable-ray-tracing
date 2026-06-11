@@ -62,6 +62,21 @@ export class HUD {
     this.root.append(this.win);
   }
 
+  private mutedBadge: HTMLDivElement | null = null;
+
+  /** Corner muted indicator (decision log: audio with M mute). */
+  setMuted(muted: boolean): void {
+    if (muted && !this.mutedBadge) {
+      this.mutedBadge = document.createElement('div');
+      this.mutedBadge.className = 'hud-muted';
+      this.mutedBadge.textContent = '🔇 muted (M)';
+      this.root.append(this.mutedBadge);
+    } else if (!muted && this.mutedBadge) {
+      this.mutedBadge.remove();
+      this.mutedBadge = null;
+    }
+  }
+
   /** Transient toast (FPS watchdog suggestion, PLAN.md §6.8). */
   toast(message: string, durationMs = 6000): void {
     const el = document.createElement('div');

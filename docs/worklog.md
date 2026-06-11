@@ -296,3 +296,53 @@ app tabs were sharing the UHD; the clean M6 number was 59.8). Perf mode 93 fps.
 No regression in standard-mode work per pixel — M7 adds no shading cost.
 
 **Open issues:** none blocking Milestone 8.
+
+---
+
+## Milestone 8 — Bloom, audio, and final polish (2026-06-11)
+
+**Built:** **Bloom chain** (`bloom.wgsl`, PLAN.md §9): quarter-res bright-pass
+(threshold 1.0, HDR-only — emissives glow, lit walls don't) → separable 9-tap
+Gaussian H/V → additive composite in `blit.wgsl` ahead of tonemap; one bloom
+compute pass with three dispatches inside the frame's single encoder; `B` toggles
+(restarts accumulation so the change shows while paused); FLAG-gated **auto-off in
+perf mode** with the overlay reporting 'off (perf mode)'. **AudioCues**: exactly
+three procedural WebAudio cues, zero assets — beam hum (sawtooth→lowpass, gain
+follows total beam length, updated only on re-trace), detent click (pitch-dropping
+square blip), win chime (rising C5/E5/B5 sines over a 42 Hz door rumble);
+AudioContext lazy-init on first gesture (no autoplay warnings), `M` mute with a
+corner 🔇 badge. **Feedback ladder** (§7): near-miss receiver flicker (terminal
+point within 1 m of the receiver surface ⇒ emissive pulse), absorbed-beam hot-spot
+(fat capsule stub along the terminal normal — `BeamResult.endNormal` added —
+capsule kind keeps it out of gameplay/shadows/picking automatically). Boot
+fade-in (canvas opacity ease). Art pass: receiver pilot glow 0.25→0.55 (the
+10-second goal read), win light 7→8 / falloff 0.05→0.035 (wider flood). README.md.
+
+**Verified:**
+- `npm test`: 102/102. `npm run build`: clean (80.4 kB JS, gzip 26 kB).
+- **Production preview smoke:** SELFTEST PASS + PARITY PASS 23/23 + a full
+  begin→solve→CHAMBER UNLOCKED playthrough on the `vite preview` bundle,
+  console zero errors/warnings (dev server equally clean all session).
+- Bloom: compiles clean (warnings-as-errors), visually transformative
+  (m8-bloom-title.png: the escape pillar is a blazing column; m8-final-win.png:
+  the solved chamber money shot); B toggle on→off→on via real keypath.
+- Audio: ctx initialized via the Begin click gesture path, zero autoplay
+  warnings; chime/click paths exercised during the live solve; M mute badge
+  appears/disappears. (Programmatic verification — confirm by ear when recording.)
+- **FPS with bloom: 62.1** at 1443×686 standard settings, orbiting, on the Intel
+  UHD (rAF-independent) — the ≥60-with-bloom gate passes on the WEAK GPU.
+- Full §19 acceptance pass: **all 21 items ticked** (13 and 17 carry recording-day
+  notes: assign Chrome to the RTX 3050 in Windows Graphics settings; confirm audio
+  by ear).
+
+**Performance:** 62.1 FPS with bloom on the Intel UHD (59.8 without bloom at M6 —
+the quarter-res chain costs ~nothing against run-to-run variance). Perf mode
+remains ~93 FPS with bloom auto-off.
+
+**Open issues / recording-day checklist:**
+1. Windows Settings → Display → Graphics → assign Chrome to High performance
+   (RTX 3050) before recording (`powerPreference` is ignored — crbug.com/369219127).
+2. Confirm the three audio cues by ear (all other evidence is programmatic).
+3. Close stray app tabs before measuring anything (duplicate tabs share the GPU).
+
+**The project is complete: all 8 milestones, 21/21 acceptance items, 102 tests.**

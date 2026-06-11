@@ -21,7 +21,7 @@ export const chamber01: LevelDef = {
     { id: 'mirror', albedo: [0.95, 0.97, 1.0], roughness: 0.02, metallic: 1, emissive: [0, 0, 0], emissiveStrength: 0, reflectivity: 0.92 },
     { id: 'chrome', albedo: [0.85, 0.88, 0.90], roughness: 0.08, metallic: 1, emissive: [0, 0, 0], emissiveStrength: 0, reflectivity: 0.85 },
     { id: 'emitterBody', albedo: [0.16, 0.17, 0.20], roughness: 0.4, metallic: 0, emissive: [0.9, 0.4, 0.15], emissiveStrength: 0.35, reflectivity: 0.08 },
-    { id: 'receiverDark', albedo: [0.10, 0.06, 0.04], roughness: 0.6, metallic: 0, emissive: [1.0, 0.5, 0.2], emissiveStrength: 0.25, reflectivity: 0.04 },
+    { id: 'receiverDark', albedo: [0.10, 0.06, 0.04], roughness: 0.6, metallic: 0, emissive: [1.0, 0.5, 0.2], emissiveStrength: 0.55, reflectivity: 0.04 },
     { id: 'door', albedo: [0.13, 0.14, 0.17], roughness: 0.35, metallic: 0, emissive: [0, 0, 0], emissiveStrength: 0, reflectivity: 0.08 },
     { id: 'beam', albedo: [0, 0, 0], roughness: 1, metallic: 0, emissive: [1.0, 0.45, 0.15], emissiveStrength: 6, reflectivity: 0 },
   ],
@@ -39,7 +39,7 @@ export const chamber01: LevelDef = {
   ],
   receiver: { center: [-2.0, 2, 3.0], radius: 0.45, material: 'receiverDark', litEmissiveStrength: 5 },
   door: { center: [0, 1.5, 5.92], normal: [0, 0, -1], up: [0, 1, 0], halfW: 1.1, halfH: 1.5, slideAxis: 'x', material: 'door' },
-  winLight: { position: [-2.0, 3.4, 3.0], color: [1.0, 0.55, 0.25], intensity: 7, falloffK: 0.05, radius: 0.4 },
+  winLight: { position: [-2.0, 3.4, 3.0], color: [1.0, 0.55, 0.25], intensity: 8, falloffK: 0.035, radius: 0.4 },
   rules: { maxBeamBounces: 8, winHoldMs: 200, solutionHint: { A: -45, B: 45 } },
   primitives: [
     { kind: 'plane', normal: [0, 1, 0], d: 0, material: 'floor' },

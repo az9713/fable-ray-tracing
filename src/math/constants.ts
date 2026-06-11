@@ -106,6 +106,18 @@ export const WATCHDOG_WINDOW_MS = 3000;
 /** PerformanceMonitor rolling window size (frames). */
 export const PERF_WINDOW_FRAMES = 60;
 
+/** Bloom (PLAN.md §9, M8): quarter-res chain, HDR threshold, composite gain. */
+export const BLOOM_SCALE_DIV = 4;
+export const BLOOM_THRESHOLD = 1.0;
+export const BLOOM_STRENGTH = 0.85;
+
+/** Near-miss feedback (PLAN.md §7): receiver flickers when the beam dies this close. */
+export const NEAR_MISS_DISTANCE = 1.0;
+
+/** Absorbed-beam hot spot: a stubby emissive capsule at the death point (§7). */
+export const HOTSPOT_RADIUS = 0.1;
+export const HOTSPOT_LENGTH = 0.02;
+
 /** Accumulation stops (and the GPU idles) after this many samples (§6.6). */
 export const SAMPLE_CAP = 256;
 

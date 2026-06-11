@@ -1,4 +1,5 @@
 import {
+  BLOOM_THRESHOLD,
   EPS,
   FLAG_ACCUMULATE,
   FLAG_DEBUG_NORMALS,
@@ -19,6 +20,7 @@ export function wgslConstants(): string {
     `const FLAG_DEBUG_NORMALS: u32 = ${FLAG_DEBUG_NORMALS}u;`,
     `const FLAG_ACCUMULATE: u32 = ${FLAG_ACCUMULATE}u;`,
     `const FLAG_PERF_MODE: u32 = ${FLAG_PERF_MODE}u;`,
+    `const BLOOM_THRESHOLD: f32 = ${BLOOM_THRESHOLD};`,
     '',
   ].join('\n');
 }

@@ -16,6 +16,10 @@ export interface InputHandlers {
   toggleOverlay(): void;
   /** Toggle performance mode (P, PLAN.md §6.8). */
   togglePerfMode(): void;
+  /** Toggle bloom (B, decision log M8). */
+  toggleBloom(): void;
+  /** Toggle audio mute (M, decision log M8). */
+  toggleMute(): void;
 }
 
 /** A press that travels less than this (px, Manhattan) is a click, not a drag. */
@@ -90,6 +94,12 @@ export class InputManager {
         break;
       case 'KeyP':
         this.handlers.togglePerfMode();
+        break;
+      case 'KeyB':
+        this.handlers.toggleBloom();
+        break;
+      case 'KeyM':
+        this.handlers.toggleMute();
         break;
     }
   };
