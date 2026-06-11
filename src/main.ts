@@ -1,5 +1,6 @@
 import { runParityHarness } from './engine/debug/ParityHarness';
 import { GameLoop } from './engine/GameLoop';
+import { GameState, type GamePhase } from './engine/GameState';
 import { PipelineManager } from './engine/gpu/PipelineManager';
 import { Renderer } from './engine/gpu/Renderer';
 import { ShaderManager } from './engine/gpu/ShaderManager';
@@ -10,7 +11,10 @@ import type { Camera } from './engine/scene/Camera';
 import { loadLevel } from './engine/scene/LevelLoader';
 import type { Scene } from './engine/scene/Scene';
 import { traceBeam, type BeamResult } from './game/BeamSimulator';
-import { devScene } from './game/levels/devScene';
+import { HUD } from './game/HUD';
+import { chamber01 } from './game/levels/chamber01';
+import { PuzzleSystem } from './game/PuzzleSystem';
+import { WinSequence } from './game/WinSequence';
 import { MAX_DPR } from './math/constants';
 
 interface DevHandle {
@@ -19,8 +23,10 @@ interface DevHandle {
   scene: Scene;
   /** Last gameplay beam result (null when the level has no emitter). */
   beam: () => BeamResult | null;
+  phase: () => GamePhase;
   /** Select + rotate by mirror index — DevTools-driven verification path. */
   rotateMirror: (mirrorIndex: number, steps: number) => void;
+  restart: () => void;
 }
 
 declare global {
@@ -120,18 +126,49 @@ async function boot(): Promise<void> {
   const shaders = new ShaderManager(dm.device);
   const pipelines = await new PipelineManager().build(dm.device, shaders, dm.format);
   const renderer = new Renderer(dm, pipelines);
-  const { scene, camera, emitter } = loadLevel(devScene);
+  const { scene, camera, emitter, game } = loadLevel(chamber01);
 
   // Gameplay beam (PLAN.md §6.7): re-trace only on invalidation, never per frame.
   let lastBeam: BeamResult | null = null;
   const retraceBeam = (): void => {
     if (!emitter) return;
-    lastBeam = traceBeam(scene, emitter);
+    lastBeam = traceBeam(scene, emitter, game?.rules.maxBeamBounces);
     scene.setBeam(lastBeam.segments);
   };
   retraceBeam();
 
+  // Game systems (PLAN.md §13 M6): FSM, win debounce, win presentation, HUD.
+  const state = new GameState();
+  const puzzle = new PuzzleSystem(game?.rules.winHoldMs);
+  const winSeq = game ? new WinSequence(scene, camera, game) : null;
+  let playStartedAt = performance.now();
+
+  const beginPlay = (): void => {
+    if (!state.transition('playing')) return;
+    playStartedAt = performance.now();
+    hud.showPlaying();
+  };
+
+  const restart = (): void => {
+    if (state.phase === 'solved' && !state.transition('playing')) return;
+    winSeq?.reset();
+    puzzle.reset();
+    scene.selectedMirror = null;
+    scene.resetMirrors();
+    retraceBeam();
+    playStartedAt = performance.now();
+    hud.showPlaying();
+  };
+
+  const hud = new HUD(document.getElementById('hud') as HTMLElement, {
+    begin: beginPlay,
+    restart,
+  });
+  state.transition('title');
+  hud.showTitle();
+
   const rotateSelected = (steps: number): void => {
+    if (state.phase !== 'playing') return;
     if (scene.selectedMirror === null) return;
     if (!scene.mirrors[scene.selectedMirror].rotatable) return;
     scene.rotateMirror(scene.selectedMirror, steps);
@@ -143,21 +180,27 @@ async function boot(): Promise<void> {
     camera,
     scene,
     beam: () => lastBeam,
+    phase: () => state.phase,
     rotateMirror: (mirrorIndex, steps) => {
       scene.selectedMirror = mirrorIndex;
       rotateSelected(steps);
     },
+    restart,
   };
 
   new InputManager(canvas, {
     orbit: (dx, dy) => camera.orbit(-dx * 0.25, -dy * 0.25),
     zoom: (deltaY) => camera.zoom(Math.exp(deltaY * 0.001)),
     pick: (x, y, w, h) => {
+      if (state.phase !== 'playing') return;
       const idx = pickObject(camera, scene, x, y, w, h);
       const mirrorIndex = idx !== null ? scene.objects[idx].mirrorIndex : undefined;
       scene.selectedMirror = mirrorIndex ?? null;
     },
     rotate: rotateSelected,
+    reset: () => {
+      if (state.phase === 'playing' || state.phase === 'solved') restart();
+    },
   });
 
   const applySize = (): void => {
@@ -175,6 +218,15 @@ async function boot(): Promise<void> {
 
   const loop = new GameLoop((dtMs) => {
     scene.updateMirrors(dtMs); // detent lerp (no-op when settled)
+    if (state.phase === 'playing') {
+      const won = puzzle.update(dtMs, lastBeam?.hitReceiver ?? false);
+      if (won && state.transition('solved')) {
+        hud.showWin(performance.now() - playStartedAt, lastBeam?.bounces ?? 0);
+        winSeq?.start();
+      }
+    } else if (state.phase === 'solved') {
+      winSeq?.update(dtMs);
+    }
     renderer.renderFrame(camera, scene);
   });
   loop.start();

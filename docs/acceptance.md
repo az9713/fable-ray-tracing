@@ -14,11 +14,11 @@ Ticked only with recorded evidence (worklog entry, screenshot, or test run).
 - [x] 7. Beam renders as a glowing element, visible inside reflective surfaces. *(M5: docs/screenshots/m5-beam-initial.png + m5-beam-steered.png — beam segments visible inside both mirrors; polyline dump matches render)*
 
 ## Gameplay
-- [ ] 8. Goal identifiable within ~10 seconds by a first-time player.
+- [x] 8. Goal identifiable within ~10 seconds by a first-time player. *(M6: title card "Rotate the mirrors. Feed the light to the core." over a visibly lost beam escaping skyward, docs/screenshots/m6-title.png — re-judge with fresh eyes after the M8 art pass)*
 - [x] 9. Click-select + Q/E steering with instant per-detent feedback; drawn beam matches logical beam. *(M5: synthetic pointer/KeyE events verified select+rotate+retrace; segment dump matches render — re-verify by hand on Chamber 01 at M6)*
-- [ ] 10. Puzzle solvable; level test proves solution angles work and initial angles don't.
-- [ ] 11. Win sequence fires exactly once per solve; door opens; restart available.
-- [ ] 12. `R`/Restart fully restores initial state, replayable indefinitely.
+- [x] 10. Puzzle solvable; level test proves solution angles work and initial angles don't. *(M6: tests/level.test.ts — hint detent-reachable + solves at 2 bounces; initial escapes; pillar anti-cheese)*
+- [x] 11. Win sequence fires exactly once per solve; door opens; restart available. *(M6: scripted playthrough — banner once, door x 0→2.4, win light flood, docs/screenshots/m6-win.png)*
+- [x] 12. `R`/Restart fully restores initial state, replayable indefinitely. *(M6: playthrough ×3 incl. reset-mid-game — yaws/door/light/receiver/beam all restored exactly)*
 
 ## Performance & observability
 - [ ] 13. ≥60 FPS default settings (dev machine); ≥30 FPS perf mode under GPU throttling.

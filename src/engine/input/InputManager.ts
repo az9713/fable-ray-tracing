@@ -10,6 +10,8 @@ export interface InputHandlers {
   pick(x: number, y: number, clientW: number, clientH: number): void;
   /** Rotate the selected mirror by `steps` detents (sign = direction). */
   rotate(steps: number): void;
+  /** Reset the level (R, PLAN.md §7). */
+  reset(): void;
 }
 
 /** A press that travels less than this (px, Manhattan) is a click, not a drag. */
@@ -75,6 +77,9 @@ export class InputManager {
       case 'KeyE':
       case 'ArrowRight':
         this.handlers.rotate(-1);
+        break;
+      case 'KeyR':
+        this.handlers.reset();
         break;
     }
   };

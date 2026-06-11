@@ -490,6 +490,8 @@ export const chamber01: LevelDef = {
 
 The `rules.solutionHint` field lets the test suite assert *the level is actually solvable*: a unit test sets the hinted angles and asserts `BeamSimulator` reports `hitReceiver === true` — the puzzle can never silently break.
 
+> **M6 note:** the sketch above is illustrative; `src/game/levels/chamber01.ts` is the shipped level. Verified deviations: the vault is **open-top** (no ceiling — walls h 3.6 so the exterior orbit camera at distance 13 sees into the room; a ceiling would occlude it), the solve is `A:-45 / B:45` from initial `A:30 / B:150` (hand-verified and locked by tests/level.test.ts), and the fixed pitched mirror C bounces the initial beam skyward through the open top as the failure-state visual.
+
 ---
 
 ## 12. Project Folder Structure

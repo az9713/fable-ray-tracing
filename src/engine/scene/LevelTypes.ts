@@ -14,8 +14,10 @@ interface WithMaterial {
 /** Gameplay roles (M5): mirrors reflect the beam, the receiver wins, beams
  *  are runtime-generated visuals. Anything unmarked absorbs. */
 export interface WithGameplay {
-  /** Marks this quad as a player mirror; requires a horizontal normal and up = [0,1,0]. */
-  mirror?: { id: string; rotatable: boolean };
+  /** Marks this quad as a player mirror; requires a horizontal normal and up = [0,1,0].
+   *  `yawDeg` carries the authored yaw exactly (avoids atan2 round-trip error);
+   *  when omitted it is recovered from the normal. */
+  mirror?: { id: string; rotatable: boolean; yawDeg?: number };
   /** Marks this primitive as the beam receiver (win target). */
   receiver?: boolean;
 }
@@ -77,11 +79,66 @@ export interface EmitterDef {
   beamMaterial: string;
 }
 
+/** First-class mirror (PLAN.md §11): quad built from yaw (+ optional pitch
+ *  for FIXED mirrors; rotatable mirrors are yaw-only per the decision log). */
+export interface MirrorDef {
+  id: string;
+  center: Vec3Tuple;
+  yawDeg: number;
+  /** Tilt of the normal above the horizon; fixed mirrors only. */
+  pitchDeg?: number;
+  rotatable: boolean;
+  halfW: number;
+  halfH: number;
+  material?: string;
+}
+
+/** Win target (PLAN.md §11): emissive ramps to `litEmissiveStrength` on win. */
+export interface ReceiverDef {
+  center: Vec3Tuple;
+  radius: number;
+  material?: string;
+  litEmissiveStrength: number;
+}
+
+/** Door panel (PLAN.md §11): a quad that slides open along `slideAxis` on win. */
+export interface DoorDef {
+  center: Vec3Tuple;
+  normal: Vec3Tuple;
+  up: Vec3Tuple;
+  halfW: number;
+  halfH: number;
+  slideAxis: 'x' | 'y';
+  material?: string;
+}
+
+/** Gameplay tuning + the solvability contract (PLAN.md §11). */
+export interface RulesDef {
+  maxBeamBounces: number;
+  winHoldMs: number;
+  /** Mirror id → solving yawDeg; tests prove these angles win (sacred). */
+  solutionHint: Record<string, number>;
+}
+
+/** Point light enabled by the win sequence (PLAN.md §7 light-flood). */
+export interface WinLightDef {
+  position: Vec3Tuple;
+  color: Vec3Tuple;
+  intensity: number;
+  falloffK: number;
+  radius?: number;
+}
+
 export interface LevelDef {
   name: string;
   camera: CameraDef;
   materials?: MaterialDef[];
   lights?: LightDef[];
   emitter?: EmitterDef;
+  mirrors?: MirrorDef[];
+  receiver?: ReceiverDef;
+  door?: DoorDef;
+  winLight?: WinLightDef;
+  rules?: RulesDef;
   primitives: PrimitiveDef[];
 }

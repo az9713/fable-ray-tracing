@@ -78,6 +78,21 @@ export const MIRROR_LERP_RATE = 14;
 /** Visual yaw snaps to logical yaw below this delta (degrees). */
 export const MIRROR_SNAP_EPS_DEG = 0.05;
 
+/** Win debounce (PLAN.md §7): beam must hold the receiver this long. */
+export const WIN_HOLD_MS_DEFAULT = 200;
+
+/** Receiver core emissive ramp duration on win (PLAN.md §7). */
+export const RECEIVER_RAMP_MS = 600;
+
+/** Door slide duration on win (PLAN.md §7). */
+export const DOOR_SLIDE_MS = 1200;
+
+/** Door slides its full width plus this margin (world units). */
+export const DOOR_SLIDE_EXTRA = 0.2;
+
+/** Slow cinematic auto-orbit during the win state (deg/s, PLAN.md §7). */
+export const AUTO_ORBIT_DEG_PER_S = 5;
+
 /** Accumulation stops (and the GPU idles) after this many samples (§6.6). */
 export const SAMPLE_CAP = 256;
 

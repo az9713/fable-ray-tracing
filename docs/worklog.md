@@ -199,3 +199,55 @@ was double-running the test suite; worktree unregistered, vitest now excludes
 process and can be deleted after a reboot.
 
 **Open issues:** none blocking Milestone 6.
+
+---
+
+## Milestone 6 — Playable puzzle works (2026-06-10)
+
+**Built:** **Chamber 01 — Ignition** (`game/levels/chamber01.ts`): dark open-top 12×12
+vault (walls h 3.6; the orbit camera at distance 13 looks over them — PLAN.md §11 M6
+note), emitter, rotatable mirrors A (init 30°) and B (init 150°), fixed pitched mirror
+C (yaw −30°, pitch 40°) that throws the initial beam out the open top — the failure
+state reads as light lost skyward — receiver core with pilot glow, sliding door, center
+pillar (blocks the A:−60 one-bounce cheese), chrome decor, dark-vault materials.
+LevelDef gained §11 structured sections (`mirrors`/`receiver`/`door`/`winLight`/`rules`)
+synthesized into the existing tagged-primitive pipeline; authored mirror yaw is carried
+exactly (no atan2 round-trip error); materials are copied at load so runtime mutation
+can't corrupt the level module. Systems: `GameState` FSM (boot→title→playing⇄solved,
+illegal transitions logged + rejected), `PuzzleSystem` (200 ms win debounce, fires
+exactly once, sweep-across-receiver resets the hold), `WinSequence` (receiver emissive
+ramp 0.6 s → 5.0, warm win light enabled, door smoothstep-slides 2.4 over 1.2 s, 5°/s
+auto-orbit; reset() restores every value exactly), DOM `HUD` (title card → controls
+hint → CHAMBER UNLOCKED + elapsed/bounces + Restart), `R` reset, input gated by phase.
+
+**Verified:**
+- `npm test`: 98/98 green. **The sacred level suite:** solutionHint (A:−45, B:45) is
+  detent-reachable AND solves (receiver, 2 bounces); initial angles do NOT solve
+  (escaped skyward, final segment y > 10); pillar blocks the 1-bounce cheese;
+  resetMirrors restores the unsolved state. Plus FSM, debounce, and WinSequence suites
+  (incl. a level-def-corruption regression test).
+- `?parity` PARITY PASS (23/23); `?selftest` SELFTEST PASS; console zero errors/warnings.
+- **Scripted playthrough ×3 (DevTools MCP):** ① Begin → A −5 detents → B −7 detents →
+  debounce → solved: "CHAMBER UNLOCKED · Solved in 0.2s · 2 bounces", win light on,
+  receiver emissive 0.25→5, door x 0→2.4 (fully open), auto-orbit drifting.
+  ② Restart → everything restored exactly (yaws 30/150/−30, door 0, light off, beam
+  escaped) → re-solved. ③ Reset-mid-game via `R` after a partial rotation → restored →
+  solved. Win fired exactly once per solve (FSM admits playing→solved once).
+- Screenshots: `m6-title.png` (title card over the dark vault, beam dying skyward),
+  `m6-win.png` (light-flooded chamber, banner, open door).
+- Selftest note: a first run reported FAIL frames-rendered — diagnosed as Chrome
+  occluding the (buried) automation window and throttling rAF to ~1 fps. A fresh
+  foreground tab passes; not a product issue. The win-debounce works under throttling
+  (dt-based), just coarse.
+
+**Performance:** 59.8 FPS sustained GPU throughput at 1443×686 on the Intel UHD,
+measured rAF-independently (30 manually-driven frames fenced by readback) while
+orbiting. −34% vs M5's 91 FPS — explained: prims 10→17 and an enclosed room (every
+pixel shades + 2 shadow rays; mirror/chrome/floor continuations). At the §6.8 budget's
+predicted scale; the ≥60 dev-machine gate refers to the RTX 3050 — the integrated UHD
+hitting ~60 at standard settings leaves the M7 perf-mode floor (≥30 throttled) ample
+margin.
+
+**Open issues:** none blocking Milestone 7. M8 art-pass candidates: exterior wall
+faces read flat from outside; receiver pilot glow could be slightly stronger for the
+10-second goal read.

@@ -25,6 +25,66 @@
         inset: 0;
         pointer-events: none;
       }
+      .hud-card {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        padding: 1.6rem 2.6rem;
+        background: rgba(10, 11, 13, 0.82);
+        border: 1px solid #2c313a;
+        border-radius: 10px;
+        pointer-events: auto;
+        backdrop-filter: blur(3px);
+      }
+      .hud-card h1,
+      .hud-card h2 {
+        margin: 0 0 0.4rem;
+        font-weight: 600;
+        letter-spacing: 0.14em;
+        color: #f0a35e;
+      }
+      .hud-card h1 {
+        font-size: 1.9rem;
+      }
+      .hud-card h2 {
+        font-size: 1.4rem;
+      }
+      .hud-card p {
+        margin: 0.3rem 0 1rem;
+        color: #aab1bb;
+      }
+      .hud-card button {
+        font: inherit;
+        padding: 0.5rem 1.6rem;
+        color: #0a0b0d;
+        background: #f0a35e;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        letter-spacing: 0.06em;
+      }
+      .hud-card button:hover {
+        background: #f5b87e;
+      }
+      .hud-title {
+        top: 34%;
+      }
+      .hud-win {
+        top: 12%;
+      }
+      .hud-controls {
+        position: absolute;
+        left: 12px;
+        bottom: 12px;
+        padding: 5px 10px;
+        background: rgba(10, 11, 13, 0.7);
+        border: 1px solid #2c313a;
+        border-radius: 4px;
+        font-size: 12px;
+        color: #8a929d;
+        letter-spacing: 0.04em;
+      }
       .selftest {
         position: absolute;
         top: 12px;

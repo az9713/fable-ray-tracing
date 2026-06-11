@@ -34,6 +34,8 @@ export interface MirrorState {
   yawDeg: number;
   /** Rendered yaw — lerped toward yawDeg each frame. */
   visualYawDeg: number;
+  /** Level-authored yaw; reset (`R`) restores this. */
+  initialYawDeg: number;
   /** Gameplay-side quad at the logical yaw; never lerped. */
   logicalQuad: QuadPrim;
 }
@@ -68,6 +70,20 @@ export class Scene {
     if (!m.rotatable) return;
     m.yawDeg += steps * MIRROR_DETENT_DEG;
     setQuadYaw(m.logicalQuad, m.yawDeg);
+  }
+
+  /** Restore all mirrors to their level-authored yaws (reset, PLAN.md §7). */
+  resetMirrors(): void {
+    for (const m of this.mirrors) {
+      if (m.yawDeg === m.initialYawDeg && m.visualYawDeg === m.initialYawDeg) continue;
+      m.yawDeg = m.initialYawDeg;
+      m.visualYawDeg = m.initialYawDeg;
+      setQuadYaw(m.logicalQuad, m.yawDeg);
+      if (m.rotatable) {
+        setQuadYaw(this.objects[m.objectIndex].prim as QuadPrim, m.visualYawDeg);
+      }
+      this.markDirty();
+    }
   }
 
   /**
