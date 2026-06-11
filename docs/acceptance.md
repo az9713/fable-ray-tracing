@@ -5,17 +5,17 @@ Ticked only with recorded evidence (worklog entry, screenshot, or test run).
 ## Platform & plumbing
 - [ ] 1. `npm run dev` serves; `npm run build && npm run preview` serves an equivalent production bundle; both with zero console errors/warnings.
 - [x] 2. Non-WebGPU path (`?nogpu`) shows the styled detection screen — never a dead canvas. *(M1: docs/screenshots/m1-nogpu.png)*
-- [x] 3. `?selftest` prints `SELFTEST PASS`; `?parity` reports all intersection vectors PASS. *(M2: PARITY PASS 17/17 + SELFTEST PASS, docs/screenshots/m2-parity-selftest.png — re-verify after every intersect change)*
+- [x] 3. `?selftest` prints `SELFTEST PASS`; `?parity` reports all intersection vectors PASS. *(M2: PARITY PASS 17/17; M5 re-verified after capsule addition: PARITY PASS 23/23 + SELFTEST PASS incl. beam check, docs/screenshots/m5-beam-initial.png — re-verify after every intersect change)*
 
 ## Rendering
 - [x] 4. Multi-bounce reflections: chrome spheres reflect the room; mirrors reflect mirrors at ≥2 bounce depth. *(M4: docs/screenshots/m4-mirrors.png — chrome-in-mirror = 3-bounce chain)*
 - [x] 5. Fresnel visible at glancing angles; materials clearly differentiated. *(M4: floor reflections strengthen at grazing angles; matte/chrome/mirror/emissive all distinct)*
 - [x] 6. Accumulation refines within ~1 s at rest, resets instantly on movement, no ghosting. *(M4: measured — 256-sample cap + pause, reset-on-orbit confirmed live)*
-- [ ] 7. Beam renders as a glowing element, visible inside reflective surfaces.
+- [x] 7. Beam renders as a glowing element, visible inside reflective surfaces. *(M5: docs/screenshots/m5-beam-initial.png + m5-beam-steered.png — beam segments visible inside both mirrors; polyline dump matches render)*
 
 ## Gameplay
 - [ ] 8. Goal identifiable within ~10 seconds by a first-time player.
-- [ ] 9. Click-select + Q/E steering with instant per-detent feedback; drawn beam matches logical beam.
+- [x] 9. Click-select + Q/E steering with instant per-detent feedback; drawn beam matches logical beam. *(M5: synthetic pointer/KeyE events verified select+rotate+retrace; segment dump matches render — re-verify by hand on Chamber 01 at M6)*
 - [ ] 10. Puzzle solvable; level test proves solution angles work and initial angles don't.
 - [ ] 11. Win sequence fires exactly once per solve; door opens; restart available.
 - [ ] 12. `R`/Restart fully restores initial state, replayable indefinitely.

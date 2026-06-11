@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadLevel } from '../src/engine/scene/LevelLoader';
-import type { LevelDef } from '../src/engine/scene/LevelTypes';
+import type { LevelDef, PrimitiveDef } from '../src/engine/scene/LevelTypes';
 import { devScene } from '../src/game/levels/devScene';
 
 const base: LevelDef = {
@@ -62,5 +62,59 @@ describe('LevelLoader material resolution', () => {
         lights: [{ kind: 'directional', direction: [0, -1, 0], color: [1, 1, 1], intensity: -1 }],
       }),
     ).toThrow(/intensity/);
+  });
+});
+
+describe('LevelLoader gameplay roles (M5)', () => {
+  it('builds MirrorState for tagged quads with yaw from the normal', () => {
+    const { scene } = loadLevel(devScene);
+    expect(scene.mirrors).toHaveLength(2);
+    const a = scene.mirrors[0];
+    expect(a.id).toBe('A');
+    expect(a.rotatable).toBe(true);
+    expect(a.yawDeg).toBeCloseTo(0, 4); // normal [0,0,1] ⇒ yaw 0
+    expect(a.visualYawDeg).toBe(a.yawDeg);
+    expect(scene.objects[a.objectIndex].role).toBe('mirror');
+    expect(scene.objects[a.objectIndex].mirrorIndex).toBe(0);
+  });
+
+  it('marks the receiver and resolves the beam material', () => {
+    const { scene, emitter } = loadLevel(devScene);
+    const receiver = scene.objects.find((o) => o.role === 'receiver');
+    expect(receiver?.prim.kind).toBe('sphere');
+    expect(scene.materials[scene.beamMaterialIdx].id).toBe('beam');
+    expect(emitter).toBeDefined();
+    expect(emitter?.direction.length()).toBeCloseTo(1, 6); // normalized
+  });
+
+  it('rejects a rotatable mirror with a non-horizontal normal', () => {
+    expect(() =>
+      loadLevel({
+        ...base,
+        primitives: [
+          {
+            kind: 'quad', center: [0, 1, 0], normal: [0, 0.5, 1], up: [0, 1, 0],
+            halfW: 1, halfH: 1, mirror: { id: 'bad', rotatable: true },
+          },
+        ],
+      }),
+    ).toThrow(/horizontal/);
+  });
+
+  it('rejects duplicate mirror ids', () => {
+    const quad = (id: string): PrimitiveDef => ({
+      kind: 'quad', center: [0, 1, 0], normal: [0, 0, 1], up: [0, 1, 0],
+      halfW: 1, halfH: 1, mirror: { id, rotatable: true },
+    });
+    expect(() => loadLevel({ ...base, primitives: [quad('X'), quad('X')] })).toThrow(/duplicate mirror/);
+  });
+
+  it('rejects an emitter whose beam material does not exist', () => {
+    expect(() =>
+      loadLevel({
+        ...base,
+        emitter: { position: [0, 1, 0], direction: [1, 0, 0], beamMaterial: 'nope' },
+      }),
+    ).toThrow(/beamMaterial/);
   });
 });

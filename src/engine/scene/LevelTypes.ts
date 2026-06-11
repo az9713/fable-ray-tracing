@@ -11,6 +11,15 @@ interface WithMaterial {
   material?: string;
 }
 
+/** Gameplay roles (M5): mirrors reflect the beam, the receiver wins, beams
+ *  are runtime-generated visuals. Anything unmarked absorbs. */
+export interface WithGameplay {
+  /** Marks this quad as a player mirror; requires a horizontal normal and up = [0,1,0]. */
+  mirror?: { id: string; rotatable: boolean };
+  /** Marks this primitive as the beam receiver (win target). */
+  receiver?: boolean;
+}
+
 export type PrimitiveDef =
   | ({ kind: 'plane'; normal: Vec3Tuple; d: number } & WithMaterial)
   | ({
@@ -20,9 +29,12 @@ export type PrimitiveDef =
       up: Vec3Tuple;
       halfW: number;
       halfH: number;
-    } & WithMaterial)
-  | ({ kind: 'sphere'; center: Vec3Tuple; radius: number } & WithMaterial)
-  | ({ kind: 'box'; center: Vec3Tuple; halfExtents: Vec3Tuple; yawDeg: number } & WithMaterial);
+    } & WithMaterial &
+      WithGameplay)
+  | ({ kind: 'sphere'; center: Vec3Tuple; radius: number } & WithMaterial & WithGameplay)
+  | ({ kind: 'box'; center: Vec3Tuple; halfExtents: Vec3Tuple; yawDeg: number } & WithMaterial)
+  /** Visual beam segments only (PLAN.md §6.3); authored use is test vectors. */
+  | ({ kind: 'capsule'; a: Vec3Tuple; b: Vec3Tuple; radius: number } & WithMaterial);
 
 /** PLAN.md §10 material model: Lambert + emissive now, mirror params used from M4. */
 export interface MaterialDef {
@@ -57,10 +69,19 @@ export interface CameraDef {
   fovYDeg: number;
 }
 
+/** Beam source (M5). Direction is normalized at load. */
+export interface EmitterDef {
+  position: Vec3Tuple;
+  direction: Vec3Tuple;
+  /** Material id used for the generated beam capsules. */
+  beamMaterial: string;
+}
+
 export interface LevelDef {
   name: string;
   camera: CameraDef;
   materials?: MaterialDef[];
   lights?: LightDef[];
+  emitter?: EmitterDef;
   primitives: PrimitiveDef[];
 }

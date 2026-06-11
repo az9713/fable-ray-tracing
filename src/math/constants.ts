@@ -60,6 +60,24 @@ export const FLAG_ACCUMULATE = 2;
 /** Default reflection bounce cap for the visual tracer (PLAN.md §6.4). */
 export const MAX_BOUNCES_DEFAULT = 3;
 
+/** Gameplay beam bounce cap (PLAN.md §6.4) — cheap on CPU, generous for design. */
+export const MAX_BEAM_BOUNCES = 8;
+
+/** Visual radius of beam capsules (world units). */
+export const BEAM_RADIUS = 0.05;
+
+/** Beam capsule cap (PLAN.md §6.8): maxBeamBounces + 1 segments fits inside. */
+export const MAX_BEAM_CAPSULES = 16;
+
+/** Mirror rotation step (decision log: yaw-only, 15° detents). */
+export const MIRROR_DETENT_DEG = 15;
+
+/** Exponential lerp rate for mirror visual yaw (1/s); higher = snappier. */
+export const MIRROR_LERP_RATE = 14;
+
+/** Visual yaw snaps to logical yaw below this delta (degrees). */
+export const MIRROR_SNAP_EPS_DEG = 0.05;
+
 /** Accumulation stops (and the GPU idles) after this many samples (§6.6). */
 export const SAMPLE_CAP = 256;
 

@@ -22,8 +22,8 @@ import type { SceneObject } from '../scene/Scene';
  * Primitive, 64 B (16 floats / 16 uints overlaid):
  *   u32[0] kind   u32[1] materialIdx   u32[2] flags   u32[3] pad
  *   f32[4..7]   p0:  plane [nx,ny,nz,d] | quad [cx,cy,cz,0]
- *               | sphere [cx,cy,cz,r]   | box [cx,cy,cz,0]
- *   f32[8..11]  p1:  quad [e1x,e1y,e1z,halfW] | box [hx,hy,hz,0]
+ *               | sphere [cx,cy,cz,r]   | box [cx,cy,cz,0] | capsule [ax,ay,az,r]
+ *   f32[8..11]  p1:  quad [e1x,e1y,e1z,halfW] | box [hx,hy,hz,0] | capsule [bx,by,bz,0]
  *   f32[12..15] p2:  quad [e2x,e2y,e2z,halfH] | box [cosYaw,sinYaw,0,0]
  *
  * Material, 48 B (12 floats):
@@ -108,6 +108,15 @@ export class ScenePacker {
           f[base + 10] = prim.half.z;
           f[base + 12] = prim.cosYaw;
           f[base + 13] = prim.sinYaw;
+          break;
+        case 'capsule':
+          f[base + 4] = prim.a.x;
+          f[base + 5] = prim.a.y;
+          f[base + 6] = prim.a.z;
+          f[base + 7] = prim.radius;
+          f[base + 8] = prim.b.x;
+          f[base + 9] = prim.b.y;
+          f[base + 10] = prim.b.z;
           break;
       }
     }

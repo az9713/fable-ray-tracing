@@ -144,3 +144,58 @@ retains the last present, GPU idles). Dev scene: chrome sphere, two angled mirro
 - Idle after convergence: 0 frames/s (paused) — free thermal/battery win.
 
 **Open issues:** none blocking Milestone 5.
+
+---
+
+## Milestone 5 — Beam simulation works (2026-06-10)
+
+**Built:** ray–capsule intersection mirrored TS↔WGSL (`hitCapsule` / `hit_capsule`:
+infinite cylinder clamped to the segment plus end-sphere caps, both quadratic roots so
+inside rays report the exit surface) with **6 new hand-computed shared vectors (v2, 23
+total)** including the cylinder-degenerate along-axis case and a 3-4-5 cap hit;
+`game/BeamSimulator.ts` — pure `(scene, emitter) → BeamResult`, same `hitPrimitive`/
+`reflect`/EPS as the renderer (R6), capsules never gameplay-intersectable, mirrors
+intersected at their **logical** yaw; Scene gameplay layer (roles, `MirrorState` with
+logical/visual yaw split, `rotateMirror` 15° detents, `updateMirrors` exponential lerp
+mutating quads in place — zero frame-path allocations, `setBeam` tail-replaces capsule
+objects); `Picking.ts` via `Camera.rayThrough` (capsules unpickable); InputManager
+click-vs-drag slop (5 px) + Q/E/arrow detent keys; LevelLoader mirror/receiver/emitter
+validation (rotatable mirrors must be horizontal-normal + up=[0,1,0], loud failures);
+shadow rays skip capsules in `any_hit` (beams glow but never shadow); dev scene gained
+an emitter, 'beam' material (emissive 6), two rotatable mirrors A/B, receiver tag.
+
+**Verified:**
+- `npm test`: 81/81 green (beam suite: miss/absorb/1-bounce/2-bounce/receiver/
+  maxBounces/EPS-regression/capsule-exclusion/logical-vs-visual/determinism; capsule
+  packer layout lock; picking spot-checks; loader role validation).
+- `?parity`: **PARITY PASS (23/23)** — production WGSL `hit_capsule` matches TS on all
+  shared vectors (docs/screenshots/m5-beam-initial.png banner).
+- `?selftest`: SELFTEST PASS including the new "beam sim returns segments" check.
+- Console: zero errors/warnings.
+- Live beam (DevTools MCP): initial trace emitter → mirror A → absorbed on the chrome
+  sphere at (−1.457, 1.6, −0.557) — matches the hand-computed prediction (−1.456,
+  −0.561) to 3 decimals; polyline dump matches the rendered beam; beam **visible inside
+  both mirror reflections** (m5-beam-initial.png).
+- Live steering: `rotateMirror(0, −1)` snapped logical yaw to −15° instantly (visual
+  lerping through −11.84° mid-flight, settling at −15), beam re-traced to a 2-bounce
+  A→B→chrome chain hitting B at (−3.07, 1.6, −1.34) — again matching hand math —
+  accumulation reset from its 256-sample pause (m5-beam-steered.png).
+- Real input path: synthetic pointer events select A (0) / background (null) / B (1);
+  KeyE rotated the selection one detent and re-traced. (`setPointerCapture` wrapped in
+  try/catch — synthetic/released pointers throw NotFoundError.)
+- Receiver note: unit-tested only; dev-scene geometry can't reach its receiver (beam
+  plane y=1.6 vs sphere top y=1.2). Win flow lands with Chamber 01 in M6.
+
+**Performance:** 91.1 FPS at 1443×686 on the Intel UHD, continuously orbiting with the
+beam live. **−24.7% vs M4's 121 FPS — explained:** prim count rose 7→10 (+43%, three
+beam capsules) and every ray brute-force tests every primitive, with the capsule the
+most ALU-heavy intersector; cost scaled with prim count as §6.8 predicts. Still 1.5×
+the ≥60 gate on the integrated GPU.
+
+**Infra notes:** stale `.claude/worktrees/wt_docs` (harness leftover at the M4 commit)
+was double-running the test suite; worktree unregistered, vitest now excludes
+`.claude/**`. Its unmerged `docs/technology/` files were salvaged to `docs/technology/`
+(left untracked — owner's call). The worktree directory itself is file-locked by an old
+process and can be deleted after a reboot.
+
+**Open issues:** none blocking Milestone 6.

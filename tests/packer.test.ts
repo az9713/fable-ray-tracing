@@ -73,6 +73,18 @@ describe('ScenePacker primitive layout', () => {
     expect(f32[15]).toBe(0.75); // halfH
   });
 
+  it('packs a capsule: [a, r] in p0, [b, 0] in p1', () => {
+    const packer = new ScenePacker();
+    packer.packPrimitives([obj({ kind: 'capsule', a: [1, 2, 3], b: [4, 5, 6], radius: 0.25 })]);
+    const u32 = new Uint32Array(packer.primBuffer);
+    const f32 = new Float32Array(packer.primBuffer);
+    expect(u32[0]).toBe(PRIM_KIND.capsule);
+    expect([f32[4], f32[5], f32[6]]).toEqual([1, 2, 3]);
+    expect(f32[7]).toBe(0.25); // radius rides p0.w
+    expect([f32[8], f32[9], f32[10]]).toEqual([4, 5, 6]);
+    expect(f32[11]).toBe(0);
+  });
+
   it('packs a sphere and a box at the correct slots', () => {
     const packer = new ScenePacker();
     packer.packPrimitives([

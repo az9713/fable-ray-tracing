@@ -31,6 +31,20 @@ export function quadFromDef(def: Extract<PrimitiveDef, { kind: 'quad' }>): QuadP
   };
 }
 
+/**
+ * Mutates a rotatable-mirror quad in place to face `yawDeg` about +Y
+ * (normal = [sin, 0, cos], up = +Y). No allocations — this runs inside the
+ * per-frame detent lerp (CLAUDE.md frame-path rule).
+ */
+export function setQuadYaw(quad: QuadPrim, yawDeg: number): void {
+  const yaw = yawDeg * DEG_TO_RAD;
+  const s = Math.sin(yaw);
+  const c = Math.cos(yaw);
+  quad.normal.set(s, 0, c);
+  quad.e1.set(c, 0, -s);
+  quad.e2.set(0, 1, 0);
+}
+
 export function primFromDef(def: PrimitiveDef): Prim {
   switch (def.kind) {
     case 'plane':
@@ -49,5 +63,12 @@ export function primFromDef(def: PrimitiveDef): Prim {
         sinYaw: Math.sin(yaw),
       };
     }
+    case 'capsule':
+      return {
+        kind: 'capsule',
+        a: Vec3.fromTuple(def.a),
+        b: Vec3.fromTuple(def.b),
+        radius: def.radius,
+      };
   }
 }

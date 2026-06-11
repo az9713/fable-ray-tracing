@@ -35,7 +35,10 @@ export type BoxPrim = {
   cosYaw: number;
   sinYaw: number;
 };
-export type Prim = PlanePrim | QuadPrim | SpherePrim | BoxPrim;
+/** Segment A→B with radius r. Visual beam segments only (PLAN.md §6.3): never
+ *  gameplay-intersectable, skipped by shadow rays. */
+export type CapsulePrim = { kind: 'capsule'; a: Vec3; b: Vec3; radius: number };
+export type Prim = PlanePrim | QuadPrim | SpherePrim | BoxPrim | CapsulePrim;
 
 export interface Hit {
   t: number;
@@ -154,6 +157,65 @@ export function hitBox(ray: Ray, prim: BoxPrim, tMin: number, tMax: number): Hit
   return { t, point: ray.at(t), normal: faceForward(wn, ray.dir), primIndex: -1 };
 }
 
+/**
+ * Capsule (PLAN.md §6.3): closed-form test against the infinite cylinder about
+ * segment AB clamped to the segment body, plus the two end-sphere caps; the
+ * nearest valid root wins. Both roots of each quadratic are considered so
+ * rays starting inside report the exit surface (matching sphere/box).
+ */
+export function hitCapsule(ray: Ray, prim: CapsulePrim, tMin: number, tMax: number): Hit | null {
+  const ba = prim.b.sub(prim.a);
+  const oa = ray.origin.sub(prim.a);
+  const baba = ba.dot(ba);
+  const bard = ba.dot(ray.dir);
+  const baoa = ba.dot(oa);
+  const r = prim.radius;
+
+  let best = Infinity;
+
+  // Cylinder body: |(O + tD - A) ⊥ AB| = r, accepted only within the segment.
+  const a2 = baba - bard * bard;
+  if (a2 > 1e-12) {
+    const b2 = baba * oa.dot(ray.dir) - baoa * bard;
+    const c2 = baba * oa.lengthSq() - baoa * baoa - r * r * baba;
+    const h = b2 * b2 - a2 * c2;
+    if (h >= 0) {
+      const sq = Math.sqrt(h);
+      for (const t of [(-b2 - sq) / a2, (-b2 + sq) / a2]) {
+        if (t > tMin && t <= tMax && t < best) {
+          const y = baoa + t * bard;
+          if (y >= 0 && y <= baba) best = t;
+        }
+      }
+    }
+  }
+
+  // End caps: sphere tests at A and B, accepted only beyond the body range
+  // (a sphere root inside the body range lies under the cylinder surface).
+  for (const capIsA of [true, false]) {
+    const oc = ray.origin.sub(capIsA ? prim.a : prim.b);
+    const bs = oc.dot(ray.dir);
+    const cs = oc.lengthSq() - r * r;
+    const disc = bs * bs - cs;
+    if (disc < 0) continue;
+    const sq = Math.sqrt(disc);
+    for (const t of [-bs - sq, -bs + sq]) {
+      if (t > tMin && t <= tMax && t < best) {
+        const y = baoa + t * bard;
+        if (capIsA ? y <= 0 : y >= baba) best = t;
+      }
+    }
+  }
+
+  if (!Number.isFinite(best)) return null;
+  const p = ray.at(best);
+  // Normal: from the closest point on the segment (clamped) toward p.
+  const hParam = Math.min(1, Math.max(0, p.sub(prim.a).dot(ba) / baba));
+  const closest = prim.a.addScaled(ba, hParam);
+  const outward = p.sub(closest).scale(1 / r);
+  return { t: best, point: p, normal: faceForward(outward, ray.dir), primIndex: -1 };
+}
+
 /** Dispatch on primitive kind — mirrored by hit_primitive() in WGSL. */
 export function hitPrimitive(ray: Ray, prim: Prim, tMin: number, tMax: number): Hit | null {
   switch (prim.kind) {
@@ -165,6 +227,8 @@ export function hitPrimitive(ray: Ray, prim: Prim, tMin: number, tMax: number): 
       return hitSphere(ray, prim, tMin, tMax);
     case 'box':
       return hitBox(ray, prim, tMin, tMax);
+    case 'capsule':
+      return hitCapsule(ray, prim, tMin, tMax);
   }
 }
 

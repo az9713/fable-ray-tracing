@@ -21,8 +21,13 @@ struct Light {
 @group(1) @binding(2) var<storage, read> lights: array<Light>;
 
 // Any-hit occlusion query with early exit (shadow rays, PLAN.md §6.8).
+// Capsules (kind 4) are visual beam segments — they glow but never cast
+// shadows (PLAN.md §6.3), so shadow rays skip them entirely.
 fn any_hit(ro: vec3f, rd: vec3f, t_min: f32, t_max: f32, count: u32) -> bool {
   for (var i = 0u; i < count; i++) {
+    if (prims[i].kind == 4u) {
+      continue;
+    }
     let h = hit_primitive(i, ro, rd, t_min, t_max);
     if (h.hit) {
       return true;

@@ -10,6 +10,7 @@
 //   kind 1 quad:   p0 = [cx, cy, cz, 0], p1 = [e1, halfW], p2 = [e2, halfH]
 //   kind 2 sphere: p0 = [cx, cy, cz, r]
 //   kind 3 box:    p0 = [cx, cy, cz, 0], p1 = [half, 0], p2 = [cosYaw, sinYaw, 0, 0]
+//   kind 4 capsule: p0 = [ax, ay, az, r], p1 = [bx, by, bz, 0]
 
 struct Primitive {
   kind: u32,
@@ -159,6 +160,82 @@ fn hit_box(
   return HitInfo(t, face_forward(wn, rd), 0u, true);
 }
 
+// Capsule — mirrors hitCapsule() in intersect.ts: infinite cylinder about AB
+// clamped to the segment body, plus both end-sphere caps; nearest valid root.
+// Both quadratic roots are considered so inside rays report the exit surface.
+fn hit_capsule(
+  ro: vec3f, rd: vec3f,
+  a: vec3f, b: vec3f, r: f32,
+  t_min: f32, t_max: f32,
+) -> HitInfo {
+  let ba = b - a;
+  let oa = ro - a;
+  let baba = dot(ba, ba);
+  let bard = dot(ba, rd);
+  let baoa = dot(ba, oa);
+
+  var best = 3.0e38;
+
+  // Cylinder body, accepted only within the segment range.
+  let a2 = baba - bard * bard;
+  if (a2 > 1e-12) {
+    let b2 = baba * dot(oa, rd) - baoa * bard;
+    let c2 = baba * dot(oa, oa) - baoa * baoa - r * r * baba;
+    let h = b2 * b2 - a2 * c2;
+    if (h >= 0.0) {
+      let sq = sqrt(h);
+      for (var root = 0; root < 2; root++) {
+        var t = (-b2 - sq) / a2;
+        if (root == 1) {
+          t = (-b2 + sq) / a2;
+        }
+        if (t > t_min && t <= t_max && t < best) {
+          let y = baoa + t * bard;
+          if (y >= 0.0 && y <= baba) {
+            best = t;
+          }
+        }
+      }
+    }
+  }
+
+  // End caps, accepted only beyond the body range (a sphere root inside the
+  // body range lies under the cylinder surface).
+  for (var cap = 0; cap < 2; cap++) {
+    var oc = oa;
+    if (cap == 1) {
+      oc = ro - b;
+    }
+    let bs = dot(oc, rd);
+    let cs = dot(oc, oc) - r * r;
+    let disc = bs * bs - cs;
+    if (disc >= 0.0) {
+      let sq = sqrt(disc);
+      for (var root = 0; root < 2; root++) {
+        var t = -bs - sq;
+        if (root == 1) {
+          t = -bs + sq;
+        }
+        if (t > t_min && t <= t_max && t < best) {
+          let y = baoa + t * bard;
+          if ((cap == 0 && y <= 0.0) || (cap == 1 && y >= baba)) {
+            best = t;
+          }
+        }
+      }
+    }
+  }
+
+  if (best > 2.9e38) {
+    return miss();
+  }
+  let p = ro + rd * best;
+  let h_param = clamp(dot(p - a, ba) / baba, 0.0, 1.0);
+  let closest = a + ba * h_param;
+  let outward = (p - closest) / r;
+  return HitInfo(best, face_forward(outward, rd), 0u, true);
+}
+
 // Dispatch on primitive kind — mirrors hitPrimitive() in intersect.ts.
 fn hit_primitive(i: u32, ro: vec3f, rd: vec3f, t_min: f32, t_max: f32) -> HitInfo {
   let prim = prims[i];
@@ -175,6 +252,9 @@ fn hit_primitive(i: u32, ro: vec3f, rd: vec3f, t_min: f32, t_max: f32) -> HitInf
     }
     case 3u: {
       h = hit_box(ro, rd, prim.p0.xyz, prim.p1.xyz, prim.p2.x, prim.p2.y, t_min, t_max);
+    }
+    case 4u: {
+      h = hit_capsule(ro, rd, prim.p0.xyz, prim.p1.xyz, prim.p0.w, t_min, t_max);
     }
     default: {
       h = miss();

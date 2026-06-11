@@ -1,4 +1,5 @@
 import { MAX_LIGHTS, MAX_MATERIALS, MAX_PRIMITIVES } from '../../math/constants';
+import type { QuadPrim } from '../../math/intersect';
 import { Vec3 } from '../../math/Vec3';
 import { Camera } from './Camera';
 import { primFromDef } from './Geometry';
@@ -58,6 +59,17 @@ function validatePrimitive(def: PrimitiveDef, index: number): void {
         throw new Error(`LevelLoader: ${where}.halfExtents must be positive`);
       }
       break;
+    case 'capsule':
+      assertTuple(`${where}.a`, def.a);
+      assertTuple(`${where}.b`, def.b);
+      assertFinite(`${where}.radius`, def.radius);
+      if (def.radius <= 0) {
+        throw new Error(`LevelLoader: ${where}.radius must be positive`);
+      }
+      if (Vec3.fromTuple(def.a).sub(Vec3.fromTuple(def.b)).lengthSq() < 1e-12) {
+        throw new Error(`LevelLoader: ${where} endpoints coincide`);
+      }
+      break;
   }
 }
 
@@ -101,6 +113,8 @@ function validateLight(def: LightDef, index: number): void {
 export interface LoadedLevel {
   scene: Scene;
   camera: Camera;
+  /** Present when the level defines an emitter; direction is normalized. */
+  emitter?: { position: Vec3; direction: Vec3 };
 }
 
 export function loadLevel(def: LevelDef): LoadedLevel {
@@ -137,6 +151,7 @@ export function loadLevel(def: LevelDef): LoadedLevel {
     scene.lights.push(lightFromDef(l));
   });
 
+  const mirrorIds = new Set<string>();
   def.primitives.forEach((p, i) => {
     validatePrimitive(p, i);
     let matIdx = 0;
@@ -149,13 +164,76 @@ export function loadLevel(def: LevelDef): LoadedLevel {
       }
       matIdx = resolved;
     }
-    scene.addObject(primFromDef(p), matIdx);
+
+    const prim = primFromDef(p);
+
+    // Gameplay roles (M5): mirrors get a MirrorState; receivers get a role tag.
+    if (p.kind === 'quad' && p.mirror !== undefined) {
+      const where = `primitives[${i}] (mirror '${p.mirror.id}')`;
+      if (mirrorIds.has(p.mirror.id)) {
+        throw new Error(`LevelLoader: duplicate mirror id '${p.mirror.id}'`);
+      }
+      mirrorIds.add(p.mirror.id);
+      const quad = prim as QuadPrim;
+      if (p.mirror.rotatable) {
+        // Rotatable mirrors rotate about +Y: horizontal normal, up = +Y
+        // (decision log: yaw-only 15° detents).
+        if (Math.abs(quad.normal.y) > 1e-6 || p.up[0] !== 0 || p.up[1] !== 1 || p.up[2] !== 0) {
+          throw new Error(
+            `LevelLoader: ${where} must have a horizontal normal and up = [0,1,0] to be rotatable`,
+          );
+        }
+      }
+      const yawDeg = (Math.atan2(quad.normal.x, quad.normal.z) * 180) / Math.PI;
+      scene.mirrors.push({
+        id: p.mirror.id,
+        objectIndex: scene.objects.length,
+        rotatable: p.mirror.rotatable,
+        yawDeg,
+        visualYawDeg: yawDeg,
+        logicalQuad: {
+          kind: 'quad',
+          center: quad.center.clone(),
+          e1: quad.e1.clone(),
+          e2: quad.e2.clone(),
+          normal: quad.normal.clone(),
+          halfW: quad.halfW,
+          halfH: quad.halfH,
+        },
+      });
+      scene.addObject(prim, matIdx, 'mirror', scene.mirrors.length - 1);
+      return;
+    }
+    if ((p.kind === 'quad' || p.kind === 'sphere') && p.receiver === true) {
+      scene.addObject(prim, matIdx, 'receiver');
+      return;
+    }
+    scene.addObject(prim, matIdx);
   });
+
+  // Emitter (M5): validated, direction normalized, beam material resolved.
+  let emitter: LoadedLevel['emitter'];
+  if (def.emitter) {
+    assertTuple('emitter.position', def.emitter.position);
+    assertTuple('emitter.direction', def.emitter.direction);
+    const direction = Vec3.fromTuple(def.emitter.direction);
+    if (direction.lengthSq() < 1e-12) {
+      throw new Error(`LevelLoader: emitter.direction is zero-length`);
+    }
+    const beamMat = materialIndex.get(def.emitter.beamMaterial);
+    if (beamMat === undefined) {
+      throw new Error(
+        `LevelLoader: emitter.beamMaterial references unknown material '${def.emitter.beamMaterial}'`,
+      );
+    }
+    scene.beamMaterialIdx = beamMat;
+    emitter = { position: Vec3.fromTuple(def.emitter.position), direction: direction.normalize() };
+  }
 
   const c = def.camera;
   assertTuple('camera.target', c.target);
   assertFinite('camera', c.distance, c.yawDeg, c.pitchDeg, c.fovYDeg);
   const camera = new Camera(Vec3.fromTuple(c.target), c.distance, c.yawDeg, c.pitchDeg, c.fovYDeg);
 
-  return { scene, camera };
+  return { scene, camera, emitter };
 }

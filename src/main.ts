@@ -5,16 +5,28 @@ import { Renderer } from './engine/gpu/Renderer';
 import { ShaderManager } from './engine/gpu/ShaderManager';
 import { WebGPUDeviceManager, WebGPUUnavailableError } from './engine/gpu/WebGPUDeviceManager';
 import { InputManager } from './engine/input/InputManager';
+import { pickObject } from './engine/input/Picking';
 import type { Camera } from './engine/scene/Camera';
 import { loadLevel } from './engine/scene/LevelLoader';
 import type { Scene } from './engine/scene/Scene';
+import { traceBeam, type BeamResult } from './game/BeamSimulator';
 import { devScene } from './game/levels/devScene';
 import { MAX_DPR } from './math/constants';
+
+interface DevHandle {
+  renderer: Renderer;
+  camera: Camera;
+  scene: Scene;
+  /** Last gameplay beam result (null when the level has no emitter). */
+  beam: () => BeamResult | null;
+  /** Select + rotate by mirror index — DevTools-driven verification path. */
+  rotateMirror: (mirrorIndex: number, steps: number) => void;
+}
 
 declare global {
   interface Window {
     /** Dev/verification handle (selftest, DevTools checks). Not a public API. */
-    mirrorforge?: { renderer: Renderer; camera: Camera; scene: Scene };
+    mirrorforge?: DevHandle;
   }
 }
 
@@ -52,7 +64,7 @@ function showFailScreen(detail: string): void {
   el.append(card);
 }
 
-async function runSelftest(renderer: Renderer): Promise<void> {
+async function runSelftest(renderer: Renderer, beam: () => BeamResult | null): Promise<void> {
   // Let the loop produce a healthy number of frames first.
   await new Promise((resolve) => setTimeout(resolve, 500));
   const checks: Array<[string, boolean]> = [];
@@ -64,6 +76,9 @@ async function runSelftest(renderer: Renderer): Promise<void> {
     nonBlack = false;
   }
   checks.push(['center pixel non-black', nonBlack]);
+  // Beam sim on the live level returns a result (PLAN.md §14).
+  const beamResult = beam();
+  checks.push(['beam sim returns segments', beamResult !== null && beamResult.segments.length > 0]);
 
   const pass = checks.every(([, ok]) => ok);
   const lines = checks.map(([name, ok]) => `${ok ? 'PASS' : 'FAIL'} ${name}`).join('\n');
@@ -105,12 +120,44 @@ async function boot(): Promise<void> {
   const shaders = new ShaderManager(dm.device);
   const pipelines = await new PipelineManager().build(dm.device, shaders, dm.format);
   const renderer = new Renderer(dm, pipelines);
-  const { scene, camera } = loadLevel(devScene);
-  window.mirrorforge = { renderer, camera, scene };
+  const { scene, camera, emitter } = loadLevel(devScene);
+
+  // Gameplay beam (PLAN.md §6.7): re-trace only on invalidation, never per frame.
+  let lastBeam: BeamResult | null = null;
+  const retraceBeam = (): void => {
+    if (!emitter) return;
+    lastBeam = traceBeam(scene, emitter);
+    scene.setBeam(lastBeam.segments);
+  };
+  retraceBeam();
+
+  const rotateSelected = (steps: number): void => {
+    if (scene.selectedMirror === null) return;
+    if (!scene.mirrors[scene.selectedMirror].rotatable) return;
+    scene.rotateMirror(scene.selectedMirror, steps);
+    retraceBeam();
+  };
+
+  window.mirrorforge = {
+    renderer,
+    camera,
+    scene,
+    beam: () => lastBeam,
+    rotateMirror: (mirrorIndex, steps) => {
+      scene.selectedMirror = mirrorIndex;
+      rotateSelected(steps);
+    },
+  };
 
   new InputManager(canvas, {
     orbit: (dx, dy) => camera.orbit(-dx * 0.25, -dy * 0.25),
     zoom: (deltaY) => camera.zoom(Math.exp(deltaY * 0.001)),
+    pick: (x, y, w, h) => {
+      const idx = pickObject(camera, scene, x, y, w, h);
+      const mirrorIndex = idx !== null ? scene.objects[idx].mirrorIndex : undefined;
+      scene.selectedMirror = mirrorIndex ?? null;
+    },
+    rotate: rotateSelected,
   });
 
   const applySize = (): void => {
@@ -126,11 +173,14 @@ async function boot(): Promise<void> {
   applySize();
   window.addEventListener('resize', applySize);
 
-  const loop = new GameLoop(() => renderer.renderFrame(camera, scene));
+  const loop = new GameLoop((dtMs) => {
+    scene.updateMirrors(dtMs); // detent lerp (no-op when settled)
+    renderer.renderFrame(camera, scene);
+  });
   loop.start();
 
   if (params.has('selftest')) {
-    void runSelftest(renderer);
+    void runSelftest(renderer, () => lastBeam);
   }
   if (params.has('parity')) {
     void runParity(dm.device);
